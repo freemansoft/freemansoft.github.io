@@ -3,6 +3,8 @@
 // unsupported until their GET_VARIABLES reply (which differs from the Micro's) is decoded.
 // Each model's own values are in its file: mini-maestro-12.js, -18.js and -24.js.
 
+import { SCRIPT_LIMITS } from "../script-compiler.js";
+
 // Channel modes: two bits per channel, four channels per byte, in parameters 12–17
 // (CHANNEL_MODES_0_3 … CHANNEL_MODES_20_23). Values from the SDK's ChannelMode enum.
 const CHANNEL_MODES_0_3 = 12;
@@ -20,7 +22,11 @@ export function miniMaestro({ productId, name, channels, extraParameters = {} })
     supported: false,
     channels,
     modes: MODE_NAMES,
-    script: { mini: true, maxBytes: 8192, stackSize: 126, callStackSize: 126, subroutineOffsetBlocks: 512 },
+    // Scripts: memory size and subroutine table position (SDK), for upload; and the language's
+    // limits, kept in script-compiler.js (which enforces them) and repeated here:
+    // stack 126 numbers, call stack 126 calls, subroutines unlimited.
+    script: { mini: true, maxBytes: 8192, subroutineOffsetBlocks: 512,
+      stack: SCRIPT_LIMITS.mini.stack, callStack: SCRIPT_LIMITS.mini.callStack, subroutines: SCRIPT_LIMITS.mini.subroutines },
     extraParameters,
 
     async readModes(get) {

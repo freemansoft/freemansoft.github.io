@@ -1,5 +1,6 @@
 // The Script tab: edit a script in Pololu's Maestro scripting language, compile it as you type,
-// upload it, and start, stop, step or restart it while watching where it is.
+// open and save it as a file, upload it, and start it (from the beginning or a subroutine),
+// stop, continue or step it while watching where it is.
 //
 // The Maestro stores only the compiled bytecode and can't send it back, so the source is kept
 // in this browser per Maestro serial number (extras.js), the same place an imported settings
@@ -7,11 +8,12 @@
 // in the editor is told by comparing SCRIPT_CRC with the compiled script's CRC.
 
 import { compileScript } from "./script-compiler.js";
+import { listing, lineAt } from "./script-listing.js";
 import { COMMANDS, KEYWORD_HELP, stackEffect } from "./script-commands.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { stopPlayback } from "./sequences-panel.js";
-import { openFile, openDropped, saveFile, forgetFile, fileName, canSaveInPlace, hasUnsavedChanges } from "./script-file.js";
-import { $, esc, table, report, help } from "./ui.js";
+import { openFile, openDropped, adopt, saveFile, forgetFile, fileName, canSaveInPlace, hasUnsavedChanges } from "./script-file.js";
+import { $, esc, hex, table, report, help } from "./ui.js";
 
 const EXAMPLE = `# Move servo 0 back and forth, once a second.
 begin
@@ -40,8 +42,10 @@ const SCRIPT_ERRORS = [[6, "stack overflow or underflow"], [7, "call stack overf
 
 let ctx = null;            // {maestro, settings, save}
 let compiled = null;       // the editor's script, compiled, or null if it has an error
-let compileError = null;   // the ScriptError, if any
 let compileTimer = null;
+// The Maestro and editor text last shown, to notice when the editor gets a script from
+// elsewhere (another Maestro, an imported settings file): the open file no longer applies.
+let shownSerial = null, shownText = null;
 
 const serial = () => ctx.maestro.serialNumber;
 const source = (maestro) => loadExtras(maestro.serialNumber).script ?? "";
@@ -81,7 +85,7 @@ export function render({ maestro, settings }) {
       "<b>Save as</b> picks a new one; elsewhere Save downloads the file. Ctrl+S (⌘S) in the editor saves. " +
       "The line next to the buttons says whether the editor has changes that aren't in a file.</p>" +
       `<p class="note">This ${esc(maestro.model.name)} holds ${limits.maxBytes} bytes of script, ` +
-      `${limits.stackSize} numbers on the stack and ${limits.callStackSize} nested subroutine calls.</p>`) +
+      `${limits.stack} numbers on the stack and ${limits.callStack} nested subroutine calls.</p>`) +
     '<p class="button-row"><button id="script-open" title="Open a script file">Open file…</button> ' +
     '<button id="script-save" title="Save the script to a file (Ctrl+S)">Save</button> ' +
     '<button id="script-save-as" title="Save the script to a new file">Save as…</button> ' +
@@ -101,7 +105,7 @@ export function render({ maestro, settings }) {
     iconButton("script-continue", "Continue: run on from where the script is paused", ICONS.resume) +
     iconButton("script-step", "Step: run one instruction, then stop", ICONS.step) +
     '</span> <label>Start from <select id="script-sub" aria-label="Where Start begins"></select></label> ' +
-    '<label id="script-param-label">with <input type="number" id="script-param" min="-32768" max="32767" step="1" ' +
+    '<label>with <input type="number" id="script-param" min="-32768" max="32767" step="1" ' +
     'placeholder="nothing" aria-label="Number to put on the stack"> on the stack</label></p>' +
     '<p id="script-upload-warn" class="warn-text" role="status"></p>' +
     // Drawn from the board's stored SCRIPT_DONE (read on every redraw); saved as soon as it changes.
@@ -116,8 +120,12 @@ export function wire(c) {
   ctx = c;
   const { maestro, save } = c;
   const box = $("script-source");
+  if (maestro.serialNumber !== shownSerial || box.value !== shownText) forgetFile();
+  shownSerial = maestro.serialNumber;
+  shownText = box.value;
 
   box.oninput = () => {
+    shownText = box.value;
     saveExtras(serial(), { ...loadExtras(serial()), script: box.value });
     showFile();
     clearTimeout(compileTimer);
@@ -125,8 +133,10 @@ export function wire(c) {
   };
 
   // ---- Files ----
+  // A file read by openFile or openDropped replaces the editor and becomes the open file.
   const load = (result) => {
     if (!result) return;
+    adopt(result);
     box.value = result.text;
     box.oninput();
     report(`opened ${result.name} (${result.text.length} characters)`, { ok: true });
@@ -157,6 +167,7 @@ export function wire(c) {
     e.preventDefault();
     box.classList.remove("drop");
     const pending = openDropped(e.dataTransfer);                  // read before the drop's data goes away
+    pending.catch(() => {});                                      // a failed read is reported below, or ignored if cancelled
     if (!okToReplace()) return;
     try { load(await pending); } catch (err) { report(`opening failed: ${err.message ?? err}`, { error: true }); }
   };
@@ -183,7 +194,7 @@ export function wire(c) {
     const program = compiled;
     const unsaved = hasUnsavedChanges(box.value);
     stopPlayback();
-    return save(`script uploaded: ${program.bytecode.length} bytes, CRC 0x${hex4(program.crc)}` +
+    return save(`script uploaded: ${program.bytecode.length} bytes, CRC 0x${hex(program.crc)}` +
       (!unsaved ? "" : fileName()
         ? `. The changes aren't saved to ${fileName()}, and the Maestro can't give the script back: Save to keep them.`
         : ". It isn't saved to a file, and the Maestro can't give it back: Save to keep it."), null,
@@ -222,8 +233,6 @@ export function wire(c) {
   recompile();
 }
 
-const hex4 = (n) => n.toString(16).toUpperCase().padStart(4, "0");
-
 // Which file the editor's script is from, and whether it has unsaved changes.
 function showFile() {
   const el = $("script-file"), box = $("script-source");
@@ -233,7 +242,7 @@ function showFile() {
     ? `${esc(fileName())}${canSaveInPlace() ? "" : " (Save downloads a new copy)"}` +
       (unsaved ? ' · <span class="warn-text">unsaved changes</span>' : " · saved")
     : box.value.trim() ? '<span class="warn-text">Not saved to a file</span>' : "";
-  // Beside the upload button: the board can't give the source back, so say when it's only here.
+  // Under the run buttons: the board can't give the source back, so say when it's only here.
   const warn = $("script-upload-warn");
   if (warn) warn.textContent = unsaved
     ? (fileName() ? `⚠ Changes not saved to ${fileName()}` : "⚠ Not saved to a file") +
@@ -247,7 +256,6 @@ function recompile() {
   const { maestro, settings } = ctx;
   const limits = maestro.model.script;
   compiled = null;
-  compileError = null;
   const out = $("script-compile"), warnings = $("script-warnings");
   warnings.innerHTML = "";
   if (!box.value.trim()) {
@@ -264,13 +272,12 @@ function recompile() {
       compiled = compileScript(box.value, { mini: limits.mini });
       const n = compiled.bytecode.length, tooBig = n > limits.maxBytes;
       out.innerHTML = (tooBig ? '<span class="bad">' : '<span class="ok-text">') +
-        `Compiled: ${n} of ${limits.maxBytes} bytes, ${compiled.subroutines.length} subroutine(s), CRC 0x${hex4(compiled.crc)}` +
+        `Compiled: ${n} of ${limits.maxBytes} bytes, ${compiled.subroutines.length} subroutine(s), CRC 0x${hex(compiled.crc)}` +
         (tooBig ? ". Too big for this Maestro." : ".") + "</span>";
       if (tooBig) compiled = null;
       else warnings.innerHTML = compiledWarnings();
     } catch (e) {
       if (e.line === undefined) throw e;
-      compileError = e;
       out.innerHTML = `<span class="bad">${esc(e.message)}</span> <button id="script-goto">Show</button>`;
       $("script-goto").onclick = () => select(e.line, e.column);
     }
@@ -323,32 +330,11 @@ function insertWord(word) {
   box.oninput();
 }
 
-// Pololu-style listing: address, bytes, source line.
-function listing(text, program) {
-  const lines = text.split("\n");
-  const byLine = new Map();
-  for (const [line, at, len] of program.lines) {
-    const e = byLine.get(line) ?? { at, bytes: [] };
-    e.bytes.push(...program.bytecode.slice(at, at + len));
-    byLine.set(line, e);
-  }
-  let next = 0;
-  const rows = lines.map((src, i) => {
-    const e = byLine.get(i + 1);
-    if (e) next = e.at + e.bytes.length;
-    const bytes = e ? [...e.bytes].map(b => b.toString(16).toUpperCase().padStart(2, "0")).join("") : "";
-    return `${hex4(e ? e.at : next)}: ${bytes.padEnd(16)} -- ${src.replace(/\r$/, "")}`;
-  });
-  const subs = program.subroutines.map(s =>
-    `${(s.number < 128 ? (0x80 + s.number).toString(16).toUpperCase() : "CALL").padEnd(6)}${hex4(s.address).padEnd(9)}${s.name}`);
-  return rows.join("\n") + (subs.length ? "\n\nSubroutines:\nOp    Address  Name\n" + subs.join("\n") : "");
-}
-
 // Whether the Maestro holds the script in the editor.
 function showBoard(settings) {
   const el = $("script-board");
   if (!el) return;
-  const board = `the Maestro's script has CRC 0x${hex4(settings.scriptCrc)}`;
+  const board = `the Maestro's script has CRC 0x${hex(settings.scriptCrc)}`;
   el.innerHTML = !compiled ? `<span class="note">On the board: ${board}.</span>`
     : ctx.maestro.hasScript(compiled) ? '<span class="ok-text">The Maestro holds this script.</span>'
     : `<span class="note">The Maestro holds a different script (${board}); upload to replace it.</span>`;
@@ -357,19 +343,15 @@ function showBoard(settings) {
 // ---- Live state ----
 
 // The source line holding a bytecode address, if the board holds the editor's script.
-function lineAt(address) {
-  if (!compiled || !ctx.maestro.hasScript(compiled)) return null;
-  const hit = compiled.lines.find(([, at, len]) => address >= at && address < at + len);
-  if (hit) return hit[0];
-  return address === compiled.bytecode.length ? "end (QUIT)" : null;
-}
+const boardLineAt = (address) =>
+  compiled && ctx.maestro.hasScript(compiled) ? lineAt(compiled, address) : null;
 
 export function update({ vars }) {
   const el = $("script-state");
   if (!el || !ctx) return;
   const where = (address) => {
-    const line = lineAt(address);
-    return `0x${hex4(address)}` + (line === null ? "" : typeof line === "number" ? ` (line ${line})` : ` (${line})`);
+    const line = boardLineAt(address);
+    return `0x${hex(address)}` + (line === null ? "" : typeof line === "number" ? ` (line ${line})` : ` (${line})`);
   };
   const errors = SCRIPT_ERRORS.filter(([bit]) => vars.errors & (1 << bit)).map(([, what]) => what);
   el.innerHTML = `<b>${vars.scriptDone ? "Stopped" : "Running"}</b> at ${esc(where(vars.programCounter))}. ` +

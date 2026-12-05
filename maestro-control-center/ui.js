@@ -6,6 +6,9 @@ export const $ = (id) => document.getElementById(id);
 export const esc = (text) => String(text).replace(/[&<>"']/g,
   (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
+// A number in upper-case hex, zero-padded: hex(0xdedc) is "DEDC", hex(5, 2) is "05".
+export const hex = (n, digits = 4) => n.toString(16).toUpperCase().padStart(digits, "0");
+
 // A target or pulse width in quarter-µs, as µs.
 export const us = (q) => (q / 4).toFixed(q % 4 ? 2 : 0) + " µs";
 

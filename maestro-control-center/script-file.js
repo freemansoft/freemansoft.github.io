@@ -6,7 +6,9 @@
 // the editor gives a handle to write back to when the browser offers one.
 //
 // The file currently open is kept here, not in the browser's storage: a reload forgets it,
-// and the next Save asks again.
+// and the next Save asks again. openFile and openDropped only read a file; adopt() makes it the
+// open file, once the editor has really been replaced with it. The Script tab calls forgetFile()
+// when the editor gets a script from elsewhere (another Maestro, a settings file, the example).
 
 import { download } from "./ui.js";
 
@@ -29,14 +31,16 @@ async function readFile(file) {
   return text;
 }
 
-function opened(text, fileHandle, fileName) {
+// Make a file read by openFile or openDropped ({text, name, handle}) the open file: Save writes
+// back to it (when there's a handle) and changes are measured against its text.
+export function adopt({ text, name: fileName, handle: fileHandle }) {
   handle = fileHandle;
   name = fileName;
   savedText = text;
-  return { text, name };
 }
 
-// Ask for a file and read it. Resolves to {text, name}, or null if the user cancelled.
+// Ask for a file and read it. Resolves to {text, name, handle}, or null if the user cancelled.
+// The open file doesn't change until adopt().
 export async function openFile() {
   if (window.showOpenFilePicker) {
     let picked;
@@ -47,7 +51,7 @@ export async function openFile() {
       throw e;
     }
     const file = await picked.getFile();
-    return opened(await readFile(file), picked, file.name);
+    return { text: await readFile(file), name: file.name, handle: picked };
   }
   const file = await new Promise((resolve) => {
     const input = Object.assign(document.createElement("input"), { type: "file", accept: ".txt,text/plain" });
@@ -55,10 +59,11 @@ export async function openFile() {
     input.oncancel = () => resolve(null);
     input.click();
   });
-  return file ? opened(await readFile(file), null, file.name) : null;
+  return file ? { text: await readFile(file), name: file.name, handle: null } : null;
 }
 
-// Read a file dropped on the page. Resolves to {text, name}, or null if nothing usable was dropped.
+// Read a file dropped on the page. Resolves to {text, name, handle}, or null if nothing usable was
+// dropped. The open file doesn't change until adopt().
 export async function openDropped(dataTransfer) {
   const item = [...dataTransfer.items].find((i) => i.kind === "file");
   if (!item) return null;
@@ -66,7 +71,7 @@ export async function openDropped(dataTransfer) {
   const handlePromise = item.getAsFileSystemHandle?.() ?? Promise.resolve(null);
   const file = item.getAsFile();
   const dropped = await handlePromise.catch(() => null);
-  return opened(await readFile(file), dropped?.kind === "file" ? dropped : null, file.name);
+  return { text: await readFile(file), name: file.name, handle: dropped?.kind === "file" ? dropped : null };
 }
 
 // Save text. Without saveAs, writes back to the open file if there is a handle; otherwise asks
@@ -90,11 +95,11 @@ export async function saveFile(text, { saveAs = false } = {}) {
       throw e;
     }
     await write(picked, text);
-    opened(text, picked, picked.name);
+    adopt({ text, name: picked.name, handle: picked });
     return `saved to ${picked.name}`;
   }
   download(text, suggested, "text/plain");
-  opened(text, null, suggested);
+  adopt({ text, name: suggested, handle: null });
   return `downloaded as ${suggested}`;
 }
 
@@ -104,7 +109,7 @@ async function write(fileHandle, text) {
   await out.close();
 }
 
-// Forget the open file (when the editor is filled with something else, like the example).
+// Forget the open file (when the editor is filled with something else).
 export function forgetFile() {
   handle = null;
   name = "";

@@ -1,7 +1,7 @@
 // The Maestro's identity and its device-wide stored settings (serial, timing), with Save.
 
 import { SERIAL_MODES, USER_GUIDE, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
-import { $, esc, table, log, report } from "./ui.js";
+import { $, esc, hex, table, log, report } from "./ui.js";
 
 // A link to a section of Pololu's user's guide, opened in a new tab.
 const guide = (section, title) =>
@@ -38,7 +38,8 @@ export function render({ maestro, settings }) {
     ...CHECKS.map(c => [c.label, `<input type="checkbox" id="dev-${c.key}"${d[c.key] ? " checked" : ""} aria-label="${c.label}">`]),
     ...timing.fields.map(f => [f.label, numberBox(`dev-t-${f.key}`, f, d.timing[f.key])]),
     ["Period between pulses", `<span id="dev-period"></span>`],
-    ["Script", `${settings.scriptDone ? "stopped" : "running"}, CRC 0x${settings.scriptCrc.toString(16)}`],
+    // SCRIPT_DONE is stored: whether the script runs at startup, not whether it runs now.
+    ["Script", `${settings.scriptDone ? "doesn't run" : "runs"} at startup, CRC 0x${hex(settings.scriptCrc)} (Script tab)`],
   ];
   return `<h2>${esc(maestro.model.name)}</h2><p>Serial number <b>${esc(maestro.serialNumber)}</b>, ` +
     `firmware ${esc(maestro.firmware)}, INITIALIZED = ${maestro.initialized}</p>` +

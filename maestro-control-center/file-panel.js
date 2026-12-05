@@ -50,7 +50,7 @@ export function wire({ maestro, save }) {
       report(extras.script === undefined
         ? "Settings file exported. It has no script, because the Maestro can't give its script back; " +
           "applying this file in Control Center could replace the Maestro's script with an empty one."
-        : "Settings file exported, with the names, sequences and script from the last import.", { ok: true });
+        : "Settings file exported, with the names and sequences, and the script from the Script tab.", { ok: true });
     } catch (e) {
       report(`export failed: ${e.message ?? e}`, { error: true });
     }

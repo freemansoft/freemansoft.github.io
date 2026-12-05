@@ -3,10 +3,10 @@
 // Pololu's own compiler (Bytecode.dll in the USB SDK) has no source and the bytecode isn't
 // published; docs/maestro-script-bytecode.md describes the encoding, worked out by running
 // that DLL on test scripts. tests/script-compiler.test.mjs (run `node --test` from the
-// repository root) checks this compiler against the
-// DLL's output in tools/bytecode-reference/golden.json: the same bytes, CRC and subroutine
-// table for every script the DLL accepts, and an error for every script it rejects. Error
-// messages are this compiler's own, always with a line and column.
+// repository root) checks this compiler against the DLL's output in
+// tools/bytecode-reference/golden.json: the same bytes, CRC, subroutine addresses and opcodes
+// (and so the same subroutine table) for every script the DLL accepts, and an error for every
+// script it rejects. Error messages are this compiler's own, always with a line and column.
 //
 // One known difference: Pololu's compiler turns 0xFFFF into 0 (probably a bug); this one
 // rejects it and asks for -1.
@@ -33,17 +33,20 @@ export const OPCODES = {
   SERIAL_SEND_BYTE: 0x35, CALL: 0x36,
 };
 const { LITERAL, LITERAL8, LITERAL_N, LITERAL8_N, JUMP, JUMP_Z, CALL } = OPCODES;
-const COMPILER_ONLY = new Set(["LITERAL", "LITERAL8", "LITERAL_N", "LITERAL8_N", "JUMP", "JUMP_Z", "CALL"]);
-const MINI_ONLY = new Set(["PWM", "PEEK", "POKE", "SERIAL_SEND_BYTE"]);
-export const KEYWORDS = ["GOTO", "SUB", "BEGIN", "WHILE", "REPEAT", "IF", "ENDIF", "ELSE"];
+// Opcodes the compiler emits but a script can't name, and commands only the Minis have.
+export const COMPILER_ONLY = new Set(["LITERAL", "LITERAL8", "LITERAL_N", "LITERAL8_N", "JUMP", "JUMP_Z", "CALL"]);
+export const MINI_ONLY = new Set(["PWM", "PEEK", "POKE", "SERIAL_SEND_BYTE"]);
+const KEYWORDS = ["GOTO", "SUB", "BEGIN", "WHILE", "REPEAT", "IF", "ENDIF", "ELSE"];
 
-// Section 6.d of Pololu's user's guide. The stack size also limits how many numbers can be in
-// a row (they become one instruction). The Micro's last subroutine opcode, 0xFF, is refused by
-// Pololu's compiler, so it takes 127 subroutines although Pololu says 128.
-const LIMITS = {
+// The language's limits, section 6.d of Pololu's user's guide; the one place they're kept (the
+// model files in models/ take theirs from here). The stack size also limits how many numbers can be
+// in a row (they become one instruction). The Micro's last subroutine opcode, 0xFF, is refused
+// by Pololu's compiler, so it takes 127 subroutines although Pololu says 128.
+export const SCRIPT_LIMITS = {
   micro: { name: "Micro Maestro", stack: 32, callStack: 10, subroutines: 127 },
   mini: { name: "Mini Maestro", stack: 126, callStack: 126, subroutines: Infinity },
 };
+const LIMITS = SCRIPT_LIMITS;
 
 // Call-depth warnings. Every jump and call in the language goes to a fixed address, so the code
 // a subroutine can run is known exactly: follow fall-through, both ways out of each JUMP_Z, and
@@ -136,7 +139,6 @@ export class ScriptError extends Error {
   constructor(message, line, column) {
     super(`Line ${line}, column ${column}: ${message}`);
     this.name = "ScriptError";
-    this.reason = message;
     this.line = line;
     this.column = column;
   }

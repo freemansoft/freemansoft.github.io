@@ -1,7 +1,7 @@
 // The Sequences tab: Control Center-style sequences, edited here and played from this page.
 // A frame holds one target per channel and a duration; playing sends each frame's targets,
-// then waits its duration. The Maestro can't play a sequence by itself (that needs a script,
-// and Pololu's script compiler isn't open source), so playback stops with this page.
+// then waits its duration. The Maestro can't play a sequence by itself (that needs it turned
+// into a script, which this app can't do yet), so playback stops with this page.
 //
 // Sequences are kept in this browser per Maestro serial number (extras.js), the same place an
 // imported settings file's sequences go, so settings file exports include them.
@@ -114,7 +114,7 @@ export function render() {
     "Control Center, this page sends each frame's targets over USB and times the frames itself. " +
     "Playback stops if you close or reload this page, disconnect, unplug the Maestro or the computer " +
     "sleeps, and the Maestro won't play a sequence when it starts up. Running a sequence on the " +
-    "Maestro by itself needs it turned into a script, and Pololu's script compiler isn't open source.</div>" +
+    "Maestro by itself needs it turned into a script, which this page can't do yet.</div>" +
     help("How to make a sequence",
       '<p class="note">Set the servos and outputs with the sliders and buttons on the <b>Status</b> tab, then ' +
       "click <b>Add current as frame</b>: it adds the Maestro's current targets as a new frame at the end. " +

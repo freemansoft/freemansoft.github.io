@@ -1,1 +1,1 @@
-maestro-webusb-control-center 788e7af (main), published 2026-12-05T00:45:22Z
+maestro-webusb-control-center f96a8d6 (main), published 2026-12-05T03:09:29Z

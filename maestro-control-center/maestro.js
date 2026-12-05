@@ -198,7 +198,6 @@ export class Maestro {
   #queue = Promise.resolve();
   #pendingTargets = new Map();
   #flush = null;               // the queued operation that sends #pendingTargets, if any
-  #claimed = false;
 
   // device: an opened WebUSB USBDevice. log: function for progress messages.
   constructor(device, { log }) {
@@ -282,7 +281,6 @@ export class Maestro {
         if (!this.model.vendorInterface) throw e;
         this.log(`GET_PARAMETER without a claimed interface failed: ${e}`);
         await this.#device.claimInterface(this.model.vendorInterface);
-        this.#claimed = true;
         this.log(`claimed interface ${this.model.vendorInterface}; retrying`);
         return this.#getParameter(PARAM.INITIALIZED);
       }
@@ -320,7 +318,8 @@ export class Maestro {
 
   // Read the stored settings, keep them in this.settings and return them:
   //   device: the DEVICE_PARAMS values, plus timing (the model's timing fields);
-  //   scriptCrc, scriptDone;
+  //   scriptCrc; scriptDone, the stored SCRIPT_DONE: true if the script does NOT run at startup
+  //   (whether it's running now is GET_VARIABLES' scriptDone);
   //   channels: each channel's mode and settings block, as stored (see SERVO_FIELDS,
   //   targetLimits and channelToSdkUnits for their units).
   readSettings() {
@@ -469,7 +468,7 @@ export class Maestro {
       const crc = await this.#getParameter(PARAM.SCRIPT_CRC, 2);
       if (crc !== compiled.crc) throw new Error(`SCRIPT_CRC read back 0x${crc.toString(16)}, expected 0x${compiled.crc.toString(16)}`);
       if (this.settings) this.settings.scriptCrc = crc;
-      this.log(`uploaded a ${compiled.bytecode.length}-byte script, CRC 0x${crc.toString(16).padStart(4, "0")}`);
+      this.log(`uploaded a ${compiled.bytecode.length}-byte script, CRC 0x${crc.toString(16).toUpperCase().padStart(4, "0")}`);
     });
   }
 

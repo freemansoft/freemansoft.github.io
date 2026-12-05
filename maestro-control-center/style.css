@@ -144,8 +144,10 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
 @media (prefers-reduced-motion: reduce) { #status.flash { animation: none; } }
 @media (max-width: 700px) { #status { padding-left: 1rem; padding-right: 1rem; } }
 
-/* Settings file section. */
+/* A channel's name beside its number (channel and sequence tables). */
 .channel-name { color: var(--muted); font-size: .85em; }
+
+/* Settings file section. */
 .file-pick input[type=file] { font: inherit; margin-left: .4rem; }
 .import-preview {
   background: #fff;
