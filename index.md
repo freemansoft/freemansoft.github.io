@@ -39,4 +39,5 @@
 - [Web](https://freemansoft.github.io/maestro-control-center/) control a Pololu Micro Maestro servo controller from Chrome or Edge over USB
   - Settings, sliders, sequences, and a script editor that compiles and uploads Maestro scripts
   - Needs a browser with WebUSB: Chrome or Edge on a computer
+  - Micro Maestro 6 only for now: the Mini Maestro 12, 18 and 24 connect but aren't supported yet
 - [Source Code on GitHub](https://github.com/freemansoft/maestro-webusb-control-center) `maestro-webusb-control-center`
