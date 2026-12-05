@@ -20,6 +20,7 @@ import * as statusPanel from "./status-panel.js";
 import * as sequencesPanel from "./sequences-panel.js";
 import * as scriptsPanel from "./scripts-panel.js";
 import { setupTabs } from "./tabs.js";
+import { showBuild } from "./build-info.js";
 
 // Each tab's panels, in the order they're drawn.
 const TABS = {
@@ -165,6 +166,7 @@ function showPlaceholders(why = "Not connected. Click <b>Connect to Maestro</b> 
 
 setupTabs($("tabs"));
 showPlaceholders();
+showBuild($("build"));
 const problem = webUsbProblem();
 $("support").innerHTML = problem ? `<span class="bad">${esc(problem)}</span>` : "WebUSB is available in this browser.";
 $("connect").disabled = !!problem;

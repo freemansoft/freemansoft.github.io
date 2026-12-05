@@ -27,8 +27,17 @@ header {
   color: #fff;
   padding: 1rem 2rem;
   box-shadow: 0 2px 6px rgb(11 46 89 / 25%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
 }
 header h1 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: .01em; }
+/* Which build is running (build-info.js), small and quiet at the header's right. */
+header .build { font-size: .8rem; color: rgb(255 255 255 / 75%); }
+header .build a { color: inherit; text-decoration: underline dotted; }
+header .build a:hover { color: #fff; }
 
 /* The page uses the window's width, aligned with the header; text keeps its own max-width
    (.note) so lines stay readable. */
