@@ -29,15 +29,17 @@ header {
   box-shadow: 0 2px 6px rgb(11 46 89 / 25%);
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: .25rem 1rem;
+  gap: .5rem 1rem;
 }
 header h1 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: .01em; }
-/* Which build is running (build-info.js), small and quiet at the header's right. */
-header .build { font-size: .8rem; color: rgb(255 255 255 / 75%); }
-header .build a { color: inherit; text-decoration: underline dotted; }
-header .build a:hover { color: #fff; }
+/* Connect and Disconnect at the title bar's right: light buttons on the dark bar. */
+header button { background: #fff; border-color: #fff; color: var(--blue-900); font-weight: 600; }
+header button:hover:not(:disabled) { background: var(--blue-100); border-color: var(--blue-100); color: var(--blue-900); }
+header button:disabled { background: transparent; border-color: rgb(255 255 255 / 35%); color: rgb(255 255 255 / 55%); }
+#support { font-size: .85rem; color: rgb(255 255 255 / 75%); }
+#support .bad { color: #ffc9c4; }
 
 /* The page uses the window's width, aligned with the header; text keeps its own max-width
    (.note) so lines stay readable. */
@@ -117,6 +119,8 @@ pre {
 
 /* Folding help text, closed by default. */
 details.help { margin: .25rem 0 .75rem; }
+/* A heading right after a fold (the Settings tab's board name) needs no extra gap above it. */
+details.help + h2 { margin-top: 0; }
 details.help summary {
   cursor: pointer;
   color: var(--blue-700);
@@ -130,6 +134,8 @@ details.help[open] {
   border-radius: var(--radius);
   padding: .5rem 1rem .25rem;
 }
+/* A fold whose content is a callout: the callout is the panel. */
+details.help.callout-help[open] { background: none; border: 0; padding: 0; }
 
 /* A number the browser considers out of range or off-step, until it is corrected on change. */
 input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
@@ -145,7 +151,16 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
   border-bottom: 1px solid var(--line);
   color: var(--blue-900);
   font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
 }
+/* Which build is running (build-info.js), small and quiet at the status bar's right. */
+#status .build { font-size: .8rem; font-weight: 400; color: var(--muted); }
+#status .build a { color: inherit; text-decoration: underline dotted; }
+#status .build a:hover { color: var(--blue-700); }
 #status.ok { background: #e3f4ea; border-color: #9fd4b4; color: #14532d; }
 #status.bad { background: #fbe4e2; border-color: #eba59f; color: var(--bad); }
 #status.flash { animation: status-flash .8s ease-out; }
@@ -167,10 +182,8 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
 }
 .import-preview ul { margin: .25rem 0 .75rem; }
 
-/* Connect buttons and the connected Maestro, above the tabs. */
+/* WebUSB support and the Connect / Disconnect buttons, in the title bar. */
 .connect-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-#device-id { color: var(--muted); margin-left: .5rem; }
-#support { margin: .4rem 0 1rem; }
 
 /* Tabs. */
 [role=tablist] {
@@ -225,17 +238,27 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
 .seq-player { margin-top: 1rem; }
 #seq-now { color: #14532d; font-weight: 600; }
 #seq-name { width: 12rem; }
-#seq-frames input[type=text] { width: 8rem; }
-#seq-frames input.target { width: 5.5rem; }
+#seq-frames input[type=text] { width: 7.2rem; }
+/* Number fields in the frames table have no spinner arrows (the arrow keys still step), so
+   they can be narrow: room for 1500.25. */
+#seq-frames input[type=number] { width: 4.3rem; appearance: textfield; -moz-appearance: textfield; }
+#seq-frames input[type=number]::-webkit-inner-spin-button,
+#seq-frames input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 #seq-frames th { vertical-align: bottom; }
 #seq-frames tr.playing td { background: #e3f4ea; }
+/* The frames table is a grid of fields, so it's compact: fields as tall as its small buttons. */
+#seq-frames td { padding: .2rem .4rem; }
+#seq-frames th { padding-left: .4rem; padding-right: .4rem; }
+#seq-frames input, #seq-frames select { padding: .1rem .35rem; }
+/* Fields in the bars above it as tall as their slim buttons. */
+.seq-bar input[type=text], .seq-bar select { padding-top: .2rem; padding-bottom: .2rem; }
 button.small { padding: .15rem .5rem; font-size: .9em; }
 
 /* Script tab. */
 #script-source {
   display: block;
   width: 100%;
-  max-width: 60rem;
+  max-width: 44rem;   /* about 90 columns: room for a script line and its comment */
   min-height: 14rem;
   resize: vertical;
   font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -247,9 +270,10 @@ button.small { padding: .15rem .5rem; font-size: .9em; }
   tab-size: 2;
 }
 #script-source:focus { outline: 2px solid var(--blue-500); outline-offset: 1px; }
-#script-compile { margin: .5rem 0 .25rem; }
+/* Compile result, then board status, under the editor: quiet unless something is wrong. */
+.script-result { margin: .25rem 0; }
+#script-compile { margin-top: .5rem; }
 #script-warnings { margin: .25rem 0; padding-left: 1.25rem; }
-.ok-text { color: #14532d; font-weight: 600; }
 li.warn { color: #7a4d00; margin: .2rem 0; }
 li.warn button, #script-goto { padding: .05rem .5rem; font-size: .85em; }
 #script-state { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; white-space: normal; }
@@ -262,6 +286,8 @@ details.help td { white-space: normal; text-align: left; vertical-align: top; }
 details.help td:first-child { width: 13rem; }
 details.help td:nth-child(2) { width: 11rem; }
 details.help td:first-child, details.help td:nth-child(2) { white-space: nowrap; }
+/* The command tables' Gives column (the keyword table has no fourth column). */
+details.help td:nth-child(3):not(:last-child) { width: 9rem; white-space: nowrap; }
 button.insert {
   font: 12px/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace;
   padding: .1rem .45rem;
@@ -270,6 +296,8 @@ button.insert {
   border-color: var(--line);
 }
 button.insert:hover:not(:disabled) { background: var(--blue-100); border-color: var(--blue-500); color: var(--blue-900); }
+/* Text buttons as tall as the icon buttons (the Script tab's Open / Save row). */
+button.slim { padding: .2rem .75rem; }
 button.icon { display: inline-flex; align-items: center; justify-content: center; padding: .3rem .55rem; line-height: 0; }
 .icon-group { display: inline-flex; gap: .35rem; }
 .warn-text { color: #7a4d00; font-weight: 600; }

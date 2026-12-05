@@ -109,12 +109,13 @@ function showPlaying() {
 // ---- Drawing ----
 
 export function render() {
-  return "<h3>Sequences</h3>" +
+  // Folded like the other help, but opens onto the same yellow note rather than a white panel.
+  return '<details class="help callout-help"><summary>About sequences</summary>' +
     '<div class="callout"><b>Sequences play from this computer, not on the Maestro.</b> As in Pololu\'s ' +
     "Control Center, this page sends each frame's targets over USB and times the frames itself. " +
     "Playback stops if you close or reload this page, disconnect, unplug the Maestro or the computer " +
     "sleeps, and the Maestro won't play a sequence when it starts up. Running a sequence on the " +
-    "Maestro by itself needs it turned into a script, which this page can't do yet.</div>" +
+    "Maestro by itself needs it turned into a script, which this page can't do yet.</div></details>" +
     help("How to make a sequence",
       '<p class="note">Set the servos and outputs with the sliders and buttons on the <b>Status</b> tab, then ' +
       "click <b>Add current as frame</b>: it adds the Maestro's current targets as a new frame at the end. " +
@@ -180,20 +181,20 @@ function draw() {
         `<option value="${i}"${i === selected ? " selected" : ""}>${esc(s.name)}</option>`).join("") + "</select></label> " +
       `<label>Name <input type="text" id="seq-name" value="${esc(seq.name)}" aria-label="Sequence name"></label> `
     : "<span>No sequences yet.</span> ";
-  html += '<button id="seq-new">New sequence</button> ' +
-    (sequences.length ? '<button id="seq-delete">Delete sequence</button>' : "") + "</div>";
+  html += '<button id="seq-new" class="slim">New sequence</button> ' +
+    (sequences.length ? '<button id="seq-delete" class="slim">Delete sequence</button>' : "") + "</div>";
 
-  html += '<div class="seq-bar"><button id="seq-save-file"' + (sequences.length ? "" : " disabled") +
+  html += '<div class="seq-bar"><button id="seq-save-file" class="slim"' + (sequences.length ? "" : " disabled") +
     ">Save sequences to file</button> " +
     '<label class="file-pick">Load sequences from file <input type="file" id="seq-load-file" ' +
     'accept=".xml,.txt,text/xml,text/plain"></label></div><div id="seq-load-choice"></div>';
 
   if (seq) {
-    html += '<div class="seq-bar seq-player"><button id="seq-play">Play</button> ' +
+    html += '<div class="seq-bar seq-player"><button id="seq-play" class="slim">Play</button> ' +
       `<label><input type="checkbox" id="seq-loop"${loop ? " checked" : ""}> Loop</label> ` +
-      '<button id="seq-stop">Stop</button> <span id="seq-now" aria-live="polite"></span></div>';
+      '<button id="seq-stop" class="slim">Stop</button> <span id="seq-now" aria-live="polite"></span></div>';
     html += seq.frames.length
-      ? table(["#", "Frame", "Duration (ms)", ...channels.map(c => channelHeader(c, names)), ""], seq.frames.map((f, i) => [
+      ? table(["#", "Frame", "Duration<br>(ms)", ...channels.map(c => channelHeader(c, names)), ""], seq.frames.map((f, i) => [
           i + 1,
           `<input type="text" id="seq-fname${i}" value="${esc(f.name)}" aria-label="Frame ${i + 1} name">`,
           `<input type="number" id="seq-dur${i}" min="0" max="${MAX_DURATION}" step="1" value="${f.duration}" aria-label="Frame ${i + 1} duration (ms)">`,
@@ -205,7 +206,7 @@ function draw() {
           `<button class="small" id="seq-del${i}" aria-label="Delete frame ${i + 1}">Delete</button>`,
         ]), { id: "seq-frames" })
       : "<p>This sequence has no frames.</p>";
-    html += '<div class="button-row"><button id="seq-add" title="Add the Maestro\'s current targets as a new frame ' +
+    html += '<div class="button-row"><button id="seq-add" class="slim" title="Add the Maestro\'s current targets as a new frame ' +
       'at the end">Add current as frame</button></div>';
   }
   root.innerHTML = html;

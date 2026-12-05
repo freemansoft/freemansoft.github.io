@@ -1,4 +1,4 @@
-// Which build of the app is running, for the header. tools/publish-pages.sh writes version.txt
+// Which build of the app is running, for the status bar. tools/publish-pages.sh writes version.txt
 // next to the published page, one line:
 //   maestro-webusb-control-center f96a8d6 (main), published 2026-12-05T03:09:29Z
 // (the commit gets "+uncommitted" when published with local changes). A copy run from web/ has

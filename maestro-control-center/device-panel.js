@@ -1,7 +1,7 @@
 // The Maestro's identity and its device-wide stored settings (serial, timing), with Save.
 
 import { SERIAL_MODES, USER_GUIDE, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
-import { $, esc, hex, table, log, report } from "./ui.js";
+import { $, esc, hex, table, log, report, help } from "./ui.js";
 
 // A link to a section of Pololu's user's guide, opened in a new tab.
 const guide = (section, title) =>
@@ -41,10 +41,15 @@ export function render({ maestro, settings }) {
     // SCRIPT_DONE is stored: whether the script runs at startup, not whether it runs now.
     ["Script", `${settings.scriptDone ? "doesn't run" : "runs"} at startup, CRC 0x${hex(settings.scriptCrc)} (Script tab)`],
   ];
-  return `<h2>${esc(maestro.model.name)}</h2><p>Serial number <b>${esc(maestro.serialNumber)}</b>, ` +
+  // First on the Settings tab, so it opens with this fold, as the Script and Sequences tabs do.
+  return help("About settings",
+    '<p class="note">Settings are stored on the Maestro and written only when you click a <b>Save</b> or ' +
+    "<b>Apply</b> button here (SET_PARAMETER 0x82, then REINITIALIZE 0x90). The Status and Sequences tabs " +
+    "only send targets (SET_TARGET 0x85), always inside each channel's stored min and max.</p>" +
+    `<p class="note">The device settings are explained in Pololu's Maestro user's guide: serial mode, baud rate and timeout in ${guide("5.a", "Serial Settings")}; device number and Mini SSC offset in ${guide("5.c", "Command Protocols")}; CRC in ${guide("5.d", "Cyclic Redundancy Check")}.</p>`) +
+    `<h2>${esc(maestro.model.name)}</h2><p>Serial number <b>${esc(maestro.serialNumber)}</b>, ` +
     `firmware ${esc(maestro.firmware)}, INITIALIZED = ${maestro.initialized}</p>` +
-    "<h3>Device settings (stored)</h3>" +
-    `<p class="note">Explained in Pololu's Maestro user's guide: serial mode, baud rate and timeout in ${guide("5.a", "Serial Settings")}; device number and Mini SSC offset in ${guide("5.c", "Command Protocols")}; CRC in ${guide("5.d", "Cyclic Redundancy Check")}.</p>` + table(["Setting", "Value"], rows) +
+    "<h3>Device settings (stored)</h3>" + table(["Setting", "Value"], rows) +
     '<p><button id="dev-save">Save device settings</button></p>';
 }
 

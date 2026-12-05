@@ -7,14 +7,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>Maestro WebUSB Control Center</h1><span id="build" class="build"></span></header>
-<div id="status" role="status" aria-live="polite">Not connected</div>
-<main>
+<header><h1>Maestro WebUSB Control Center</h1>
 <div class="connect-bar">
+<span id="support"></span>
 <button id="connect">Connect to Maestro</button> <button id="disconnect" disabled>Disconnect</button>
-<span id="device-id"></span>
 </div>
-<p id="support" class="note"></p>
+</header>
+<div id="status"><span id="status-text" role="status" aria-live="polite">Not connected</span><span id="build" class="build"></span></div>
+<main>
 
 <div role="tablist" aria-label="Sections" id="tabs">
 <button role="tab" id="tab-status" aria-controls="panel-status">Status</button>
@@ -39,9 +39,6 @@
 </section>
 
 <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
-<p class="note">Settings are stored on the Maestro and written only when you click a <b>Save</b> or
-<b>Apply</b> button here (SET_PARAMETER 0x82, then REINITIALIZE 0x90). The Status and Sequences tabs
-only send targets (SET_TARGET 0x85), always inside each channel's stored min and max.</p>
 <div class="panels" id="out-settings"></div>
 </section>
 </main>

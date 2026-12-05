@@ -153,7 +153,6 @@ async function teardown(reason, { unplugged = false } = {}) {
     }
   }
   showPlaceholders();
-  $("device-id").textContent = "";
   $("connect").disabled = false;
   $("disconnect").disabled = true;
   report(reason || "Not connected");
@@ -185,8 +184,7 @@ $("connect").onclick = async () => {
     "The Maestro was unplugged or reset. A running script whose servos draw too much power (a servo " +
     "powered from USB, say) can reset it. The log is on the Status tab.", { unplugged: true })) };
   $("disconnect").disabled = false;
-  $("device-id").textContent = `${maestro.model.name} · serial ${maestro.serialNumber} · firmware ${maestro.firmware}`;
-  report(`connected to ${maestro.model.name}, serial ${maestro.serialNumber}`, { ok: true });
+  report(`connected to ${maestro.model.name}, serial ${maestro.serialNumber}, firmware ${maestro.firmware}`, { ok: true });
   await refreshOrOfferRetry();
 };
 

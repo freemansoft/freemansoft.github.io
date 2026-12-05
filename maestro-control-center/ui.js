@@ -24,7 +24,7 @@ export function log(msg) {
 export function report(msg, { error = false, ok = false } = {}) {
   log(msg);
   const el = $("status");
-  el.textContent = msg;
+  $("status-text").textContent = msg;   // the bar also holds the build label
   el.classList.toggle("bad", error);
   el.classList.toggle("ok", ok && !error);
   el.classList.remove("flash");

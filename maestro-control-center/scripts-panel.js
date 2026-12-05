@@ -9,7 +9,7 @@
 
 import { compileScript } from "./script-compiler.js";
 import { listing, lineAt } from "./script-listing.js";
-import { COMMANDS, KEYWORD_HELP, stackEffect } from "./script-commands.js";
+import { COMMANDS, KEYWORD_HELP } from "./script-commands.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { stopPlayback } from "./sequences-panel.js";
 import { openFile, openDropped, adopt, saveFile, forgetFile, fileName, canSaveInPlace, hasUnsavedChanges } from "./script-file.js";
@@ -59,44 +59,47 @@ export function render({ maestro, settings }) {
   const insert = (word, disabled = false) =>
     `<button type="button" class="insert" data-insert="${esc(word)}"${disabled ? " disabled" : ""} ` +
     `title="Insert ${esc(word)} at the cursor">${esc(word)}</button>`;
-  const commandHelp = groups.map(g => `<h4>${esc(g)}</h4>` + table(["Command", "Stack", "What it does"],
+  const commandHelp = groups.map(g => `<h4>${esc(g)}</h4>` + table(["Command", "Takes", "Gives", "What it does"],
     COMMANDS.filter(c => c.group === g).map(c => [
       insert(c.name.toLowerCase(), c.mini && !limits.mini) + (c.mini ? ' <span class="note">(Mini only)</span>' : ""),
-      `<code>${esc(stackEffect(c))}</code>`, esc(c.text)]))).join("");
+      countedList(c.in), countedList(c.out ?? []), esc(c.text)]))).join("");
   const keywordHelp = table(["Keyword", "Takes", "What it does"],
-    KEYWORD_HELP.map(k => [`<code>${esc(k.name)}</code>`, k.in.length ? `<code>${esc(k.in.join(" "))}</code>` : "", esc(k.text)]));
+    KEYWORD_HELP.map(k => [`<code>${esc(k.name)}</code>`, countedList(k.in), esc(k.text)]));
 
-  return "<h3>Script</h3>" +
-    help("About scripts", '<p class="note">A script runs on the Maestro by itself, without this page. It is ' +
+  return help("About scripts", '<p class="note">A script runs on the Maestro by itself, without this page. It is ' +
       "written in Pololu's Maestro scripting language, a stack language: numbers go on a stack and " +
       "commands take their arguments from it, so <code>4000 0 servo</code> sets channel 0's target to " +
       "4000 (1 ms). See <a href=\"https://www.pololu.com/docs/0J40/6\" target=\"_blank\" rel=\"noopener\">" +
       "section 6 of Pololu's user's guide</a> for the language and examples, and the command list below.</p>" +
       '<p class="note">The script compiles as you type. The <b>upload</b> button (the arrow into a tray) stops the running script, replaces ' +
-      "the one on the Maestro and reinitializes it, which turns every servo and output off.</p>" +
-      '<p class="note"><b>Save your script to a file to keep it.</b> The Maestro stores only the compiled ' +
-      "bytecode and can't send it back, so the source can't be recovered from the board. Until you save " +
+      "the one on the Maestro and reinitializes it, which turns every servo and output off. To tell whether " +
+      "the board holds the script in the editor, the page compares checksums (SCRIPT_CRC).</p>" +
+      "<div class=\"callout\"><b>The Maestro doesn't keep your script, so save it to a file to keep it.</b> " +
+      "Uploading stores only the compiled bytecode, which the Maestro can't send back, so the script " +
+      "can't be read back off the board. Until you save " +
       "a file, the only copy is the one this browser keeps for this Maestro (by serial number): the " +
       "editor's latest text, which isn't necessarily what was last uploaded. It's lost if this site's data " +
-      "is cleared, and another browser or computer doesn't see it. To tell whether the board holds the " +
-      "script in the editor, the page compares checksums (SCRIPT_CRC).</p>" +
+      "is cleared, and another browser or computer doesn't see it.</div>" +
       '<p class="note"><b>Open file</b> and <b>Save</b> read and write plain-text script files (or drop a file ' +
       "on the editor). In Chrome and Edge, Save writes back to the file you opened or last saved, and " +
       "<b>Save as</b> picks a new one; elsewhere Save downloads the file. Ctrl+S (⌘S) in the editor saves. " +
       "The line next to the buttons says whether the editor has changes that aren't in a file.</p>" +
       `<p class="note">This ${esc(maestro.model.name)} holds ${limits.maxBytes} bytes of script, ` +
       `${limits.stack} numbers on the stack and ${limits.callStack} nested subroutine calls.</p>`) +
-    '<p class="button-row"><button id="script-open" title="Open a script file">Open file…</button> ' +
-    '<button id="script-save" title="Save the script to a file (Ctrl+S)">Save</button> ' +
-    '<button id="script-save-as" title="Save the script to a new file">Save as…</button> ' +
+    '<p class="button-row"><button id="script-open" class="slim" title="Open a script file">Open file…</button> ' +
+    '<button id="script-save" class="slim" title="Save the script to a file (Ctrl+S)">Save</button> ' +
+    '<button id="script-save-as" class="slim" title="Save the script to a new file">Save as…</button> ' +
     '<span id="script-file" class="note"></span></p>' +
     `<textarea id="script-source" spellcheck="false" rows="18" aria-label="Script source" ` +
     `placeholder="${esc(EXAMPLE)}">${esc(source(maestro))}</textarea>` +
-    help("Commands (click one to insert it)", '<p class="note">Stack effects read <code>in → out</code>, top of ' +
-      "the stack last: <code>target channel → –</code> means push the target, then the channel.</p>" +
+    // What the editor's script compiles to, and whether the board holds it, right under it.
+    '<p class="script-result" id="script-compile" role="status"></p>' +
+    '<p class="script-result" id="script-board" role="status"></p><ul id="script-warnings"></ul>' +
+    help("Commands (click one to insert it)", '<p class="note"><b>Takes</b> is how many numbers a command ' +
+      "takes off the stack and what each one is, in the order you write them before the command: " +
+      "<code>4000 0 servo</code> gives SERVO a target of 4000 and channel 0. <b>Gives</b> is what it " +
+      "leaves on the stack for the next command.</p>" +
       keywordHelp + commandHelp) +
-    '<p id="script-compile" role="status"></p><ul id="script-warnings"></ul>' +
-    '<p id="script-board"></p>' +
     '<p class="button-row">' +
     iconButton("script-upload", "Upload to Maestro: replace the Maestro's script with this one", ICONS.upload) + " " +
     '<span class="icon-group" role="group" aria-label="Run the script on the Maestro">' +
@@ -107,7 +110,6 @@ export function render({ maestro, settings }) {
     '</span> <label>Start from <select id="script-sub" aria-label="Where Start begins"></select></label> ' +
     '<label>with <input type="number" id="script-param" min="-32768" max="32767" step="1" ' +
     'placeholder="nothing" aria-label="Number to put on the stack"> on the stack</label></p>' +
-    '<p id="script-upload-warn" class="warn-text" role="status"></p>' +
     // Drawn from the board's stored SCRIPT_DONE (read on every redraw); saved as soon as it changes.
     `<p><label title="Saved on the Maestro as soon as you change it (this reinitializes it, which turns servos and outputs off)">` +
     `<input type="checkbox" id="script-startup"${settings.scriptDone ? "" : " checked"}> ` +
@@ -233,21 +235,25 @@ export function wire(c) {
   recompile();
 }
 
+// "2: target, channel" for a command's arguments or results, in stack order. "…" stands for
+// numbers deeper in the stack that ROLL and POKE reach, so they aren't counted.
+function countedList(names) {
+  const named = names.filter(n => n !== "…"), deeper = names.includes("…");
+  if (!named.length) return deeper ? "the stack, rearranged" : "none";
+  return `${named.length}${deeper ? "+" : ""}: ` + named.map(n => `<code>${esc(n)}</code>`).join(", ") +
+    (deeper ? ", and the stack below" : "");
+}
+
 // Which file the editor's script is from, and whether it has unsaved changes.
 function showFile() {
   const el = $("script-file"), box = $("script-source");
   if (!el || !box) return;
   const unsaved = hasUnsavedChanges(box.value);
+  // The board can't give the source back (About scripts says why), so flag text that's only here.
   el.innerHTML = fileName()
     ? `${esc(fileName())}${canSaveInPlace() ? "" : " (Save downloads a new copy)"}` +
-      (unsaved ? ' · <span class="warn-text">unsaved changes</span>' : " · saved")
-    : box.value.trim() ? '<span class="warn-text">Not saved to a file</span>' : "";
-  // Under the run buttons: the board can't give the source back, so say when it's only here.
-  const warn = $("script-upload-warn");
-  if (warn) warn.textContent = unsaved
-    ? (fileName() ? `⚠ Changes not saved to ${fileName()}` : "⚠ Not saved to a file") +
-      ": the Maestro can't give a script back, so save it to keep it."
-    : "";
+      (unsaved ? ' · <span class="warn-text">⚠ Changes must be saved to keep them</span>' : " · saved")
+    : box.value.trim() ? '<span class="warn-text">⚠ Script must be saved to keep it</span>' : "";
 }
 
 function recompile() {
@@ -271,7 +277,7 @@ function recompile() {
     try {
       compiled = compileScript(box.value, { mini: limits.mini });
       const n = compiled.bytecode.length, tooBig = n > limits.maxBytes;
-      out.innerHTML = (tooBig ? '<span class="bad">' : '<span class="ok-text">') +
+      out.innerHTML = (tooBig ? '<span class="bad">' : '<span class="note">') +
         `Compiled: ${n} of ${limits.maxBytes} bytes, ${compiled.subroutines.length} subroutine(s), CRC 0x${hex(compiled.crc)}` +
         (tooBig ? ". Too big for this Maestro." : ".") + "</span>";
       if (tooBig) compiled = null;
@@ -336,8 +342,8 @@ function showBoard(settings) {
   if (!el) return;
   const board = `the Maestro's script has CRC 0x${hex(settings.scriptCrc)}`;
   el.innerHTML = !compiled ? `<span class="note">On the board: ${board}.</span>`
-    : ctx.maestro.hasScript(compiled) ? '<span class="ok-text">The Maestro holds this script.</span>'
-    : `<span class="note">The Maestro holds a different script (${board}); upload to replace it.</span>`;
+    : ctx.maestro.hasScript(compiled) ? '<span class="note">The Maestro holds this script.</span>'
+    : `<span class="note">The Maestro holds a different script (CRC 0x${hex(settings.scriptCrc)}); upload to replace it.</span>`;
 }
 
 // ---- Live state ----
