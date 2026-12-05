@@ -1,0 +1,17 @@
+# Servo sweep, version E: a table of positions played by a loop.
+# The loop runs while there's anything on the stack (DEPTH), so adding a
+# position costs one byte. This one goes there and back, smoothly.
+begin
+  60 55 50 45 40 45 50 55 60 65 70 75 80 75 70 65
+  play_all
+repeat
+
+sub play_all
+  begin
+    depth
+  while
+    100 times
+    0 servo
+    100 delay
+  repeat
+  return

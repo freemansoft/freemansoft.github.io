@@ -1,0 +1,7 @@
+# The potentiometer on channel 4 (an Input) steers servo 0.
+# The pot reads 0-1023; times 4 plus 4000 gives 4000-8092, about 1-2 ms.
+begin
+  4 get_position
+  4 times 4000 plus
+  0 servo
+repeat

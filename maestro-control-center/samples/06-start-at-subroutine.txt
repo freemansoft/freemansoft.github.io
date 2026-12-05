@@ -1,0 +1,37 @@
+# Subroutines meant to be started from the Script tab's
+# Start (▶) with "Start from: <subroutine>" chosen (or over USB or serial), some
+# with a number on the stack.
+# The script itself does nothing: it quits straight away.
+quit
+
+# 0: centre both servos.
+sub center
+  6000 0 servo
+  6000 1 servo
+  quit
+
+# 1: wave servo 0 three times.
+sub wave
+  3
+  begin dup while
+    4000 0 servo 300 delay
+    8000 0 servo 300 delay
+    1 minus
+  repeat
+  drop
+  6000 0 servo
+  quit
+
+# 2: with a number: move servo 1 to that target (try 5000 or 7000).
+sub goto_target
+  1 servo
+  quit
+
+# 3: with a number: blink the LED that many times.
+sub blink
+  begin dup while
+    led_on 200 delay led_off 200 delay
+    1 minus
+  repeat
+  drop
+  quit

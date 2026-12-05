@@ -1,0 +1,14 @@
+# Servo sweep, version D: all the positions pushed at once.
+# Numbers next to each other become a single instruction, so five small
+# numbers cost 7 bytes. They come off the stack last-pushed first, so they
+# are written in reverse.
+begin
+  80 70 60 50 40
+  step step step step step
+repeat
+
+sub step
+  100 times
+  0 servo
+  500 delay
+  return

@@ -1,0 +1,7 @@
+# This script has a mistake on purpose, to see how errors are shown:
+# "servo0" should be "0 servo". The compiler stops at the first error and
+# shows its line and column.
+begin
+  4000 servo0
+  500 delay
+repeat

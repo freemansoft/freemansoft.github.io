@@ -1,0 +1,17 @@
+# Smooth back-and-forth on servo 0, using speed and acceleration limits.
+# get_moving_state waits for each move to finish before starting the next.
+3 0 acceleration
+30 0 speed
+begin
+  4000 0 servo
+  wait_until_stopped
+  8000 0 servo
+  wait_until_stopped
+repeat
+
+sub wait_until_stopped
+  begin
+    get_moving_state
+  while
+  repeat
+  return

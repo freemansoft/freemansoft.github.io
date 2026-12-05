@@ -1,0 +1,16 @@
+# Servo sweep, version C: positions in 25 µs units.
+# Numbers from 0 to 255 take one byte less than bigger ones, so each position
+# is stored as position / 100 and the subroutine multiplies it back.
+begin
+  40 step
+  50 step
+  60 step
+  70 step
+  80 step
+repeat
+
+sub step
+  100 times
+  0 servo
+  500 delay
+  return

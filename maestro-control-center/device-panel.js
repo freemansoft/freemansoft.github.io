@@ -1,0 +1,81 @@
+// The Maestro's identity and its device-wide stored settings (serial, timing), with Save.
+
+import { SERIAL_MODES, USER_GUIDE, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
+import { $, esc, table, log, report } from "./ui.js";
+
+// A link to a section of Pololu's user's guide, opened in a new tab.
+const guide = (section, title) =>
+  `<a href="${USER_GUIDE}#${section}" target="_blank" rel="noopener">${section} ${title}</a>`;
+
+// Device settings the page edits, in display units: key, label, unit, range and step, and how
+// a display value maps to the stored one. Timing fields come from the model file.
+const FIELDS = [
+  { key: "fixedBaud", label: "Fixed baud rate", unit: "bps", lo: 0, hi: 250000, step: 1,
+    fromStored: (d) => spbrgToBps(d.spbrg), toStored: (v) => ({ spbrg: bpsToSpbrg(v) }),
+    snap: (v) => (v < 184 ? 0 : spbrgToBps(bpsToSpbrg(Math.round(v)))) },
+  { key: "serialTimeout", label: "Serial timeout", unit: "ms, 0 = off", lo: 0, hi: 655350, step: 10,
+    fromStored: (d) => d.serialTimeout * 10, toStored: (v) => ({ serialTimeout: Math.round(v / 10) }),
+    snap: (v) => Math.round(v / 10) * 10 },
+  { key: "deviceNumber", label: "Serial device number", unit: "", lo: 0, hi: 127, step: 1,
+    fromStored: (d) => d.deviceNumber, toStored: (v) => ({ deviceNumber: v }), snap: Math.round },
+  { key: "miniSscOffset", label: "Mini SSC offset", unit: "", lo: 0, hi: 254, step: 1,
+    fromStored: (d) => d.miniSscOffset, toStored: (v) => ({ miniSscOffset: v }), snap: Math.round },
+];
+const CHECKS = [
+  { key: "enableCrc", label: "Serial CRC required" },
+  { key: "neverSuspend", label: "Never sleep (ignore USB suspend)" },
+];
+
+const numberBox = (id, f, value) =>
+  `<input type="number" id="${id}" min="${f.lo}" max="${f.hi}" step="${f.step}" value="${value}" aria-label="${f.label}">`;
+
+export function render({ maestro, settings }) {
+  const d = settings.device, timing = maestro.model.timing;
+  const rows = [
+    ["Serial mode", `<select id="dev-serialMode" aria-label="Serial mode">` +
+      SERIAL_MODES.map((m, i) => `<option value="${i}"${i === d.serialMode ? " selected" : ""}>${m}</option>`).join("") + "</select>"],
+    ...FIELDS.map(f => [f.label + (f.unit ? ` (${f.unit})` : ""), numberBox(`dev-${f.key}`, f, f.fromStored(d))]),
+    ...CHECKS.map(c => [c.label, `<input type="checkbox" id="dev-${c.key}"${d[c.key] ? " checked" : ""} aria-label="${c.label}">`]),
+    ...timing.fields.map(f => [f.label, numberBox(`dev-t-${f.key}`, f, d.timing[f.key])]),
+    ["Period between pulses", `<span id="dev-period"></span>`],
+    ["Script", `${settings.scriptDone ? "stopped" : "running"}, CRC 0x${settings.scriptCrc.toString(16)}`],
+  ];
+  return `<h2>${esc(maestro.model.name)}</h2><p>Serial number <b>${esc(maestro.serialNumber)}</b>, ` +
+    `firmware ${esc(maestro.firmware)}, INITIALIZED = ${maestro.initialized}</p>` +
+    "<h3>Device settings (stored)</h3>" +
+    `<p class="note">Explained in Pololu's Maestro user's guide: serial mode, baud rate and timeout in ${guide("5.a", "Serial Settings")}; device number and Mini SSC offset in ${guide("5.c", "Command Protocols")}; CRC in ${guide("5.d", "Cyclic Redundancy Check")}.</p>` + table(["Setting", "Value"], rows) +
+    '<p><button id="dev-save">Save device settings</button></p>';
+}
+
+export function wire({ maestro, settings, save }) {
+  const timing = maestro.model.timing;
+  const showPeriod = () => {
+    const t = Object.fromEntries(timing.fields.map(f => [f.key, +$(`dev-t-${f.key}`).value]));
+    $("dev-period").textContent = `${timing.periodMs(t).toFixed(2)} ms`;
+  };
+  // Clamp and snap each box to a value the Maestro can store, as the channel boxes do.
+  const boxes = [...FIELDS.map(f => [$(`dev-${f.key}`), f, f.snap]),
+                 ...timing.fields.map(f => [$(`dev-t-${f.key}`), f, Math.round])];
+  for (const [box, f, snap] of boxes) {
+    box.onfocus = () => { box.dataset.prev = box.value; };
+    box.onchange = () => {
+      const v = box.value === "" ? NaN : +box.value;
+      const n = Number.isFinite(v) ? clamp(snap(clamp(v, f.lo, f.hi)), f.lo, f.hi) : +box.dataset.prev;
+      if (String(n) !== box.value) log(`${f.label.toLowerCase()}: ${box.value || "(empty)"} → ${n}`);
+      box.value = n;
+      showPeriod();
+    };
+  }
+  showPeriod();
+
+  $("dev-save").onclick = () => {
+    const device = { ...settings.device, serialMode: +$("dev-serialMode").value, timing: {} };
+    for (const f of FIELDS) Object.assign(device, f.toStored(+$(`dev-${f.key}`).value));
+    for (const c of CHECKS) device[c.key] = $(`dev-${c.key}`).checked ? 1 : 0;
+    for (const f of timing.fields) device.timing[f.key] = +$(`dev-t-${f.key}`).value;
+    if (Object.keys(device).every(k => k === "timing" || device[k] === settings.device[k]) &&
+        timing.fields.every(f => device.timing[f.key] === settings.device.timing[f.key]))
+      return report("device settings: nothing changed to save");
+    return save("device settings saved", null, () => maestro.saveDeviceSettings(device));
+  };
+}

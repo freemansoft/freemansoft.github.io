@@ -1,0 +1,8 @@
+# Blink the Maestro's red LED: on for 0.1 s, off for 0.9 s, forever.
+# The simplest script: no servos needed, so it's safe on any board.
+begin
+  led_on
+  100 delay
+  led_off
+  900 delay
+repeat

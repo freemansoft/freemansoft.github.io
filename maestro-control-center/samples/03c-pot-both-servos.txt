@@ -1,0 +1,13 @@
+# The potentiometer on channel 4 moves both servos, in opposite directions.
+# A subroutine computes each target; the main loop stays short.
+begin
+  4 get_position     # 0-1023
+  dup scale 0 servo
+  1023 swap minus     # 1023 - reading
+  scale 1 servo
+repeat
+
+# 0-1023 -> 4000-8092
+sub scale
+  4 times 4000 plus
+  return

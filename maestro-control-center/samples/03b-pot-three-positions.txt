@@ -1,0 +1,14 @@
+# The potentiometer on channel 4 picks one of three positions for servo 0:
+# low third 1 ms, middle 1.5 ms, top third 2 ms.
+begin
+  4 get_position
+  dup 341 less_than
+  if
+    4000
+  else
+    dup 682 less_than
+    if 6000 else 8000 endif
+  endif
+  0 servo
+  drop          # the pot reading, still under the position
+repeat

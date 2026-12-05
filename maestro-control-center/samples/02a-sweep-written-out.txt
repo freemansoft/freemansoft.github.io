@@ -1,0 +1,11 @@
+# Servo sweep, version A: every step written out in full.
+# Moves servo 0 through five positions, half a second each, forever.
+# Each step is "target channel servo" then "time delay": 11 bytes per step.
+# Positions are in quarter-microseconds: 4000 = 1 ms, 6000 = 1.5 ms, 8000 = 2 ms.
+begin
+  4000 0 servo  500 delay
+  5000 0 servo  500 delay
+  6000 0 servo  500 delay
+  7000 0 servo  500 delay
+  8000 0 servo  500 delay
+repeat

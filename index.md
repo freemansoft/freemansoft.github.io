@@ -33,3 +33,10 @@
 - [Windows self signed msix installable](https://github.com/freemansoft/fs-game-score/releases)
   - Not yet available in the Microsoft Windows store.
 - [Source Code on GitHub](https://github.com/freemansoft/fs-game-score) `freemans-score-card`
+
+## Maestro WebUSB Control Center - web
+
+- [Web](https://freemansoft.github.io/maestro-control-center/) control a Pololu Micro Maestro servo controller from Chrome or Edge over USB
+  - Settings, sliders, sequences, and a script editor that compiles and uploads Maestro scripts
+  - Needs a browser with WebUSB: Chrome or Edge on a computer
+- [Source Code on GitHub](https://github.com/freemansoft/maestro-webusb-control-center) `maestro-webusb-control-center`

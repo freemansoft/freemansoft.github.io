@@ -1,0 +1,15 @@
+# Servo sweep, version B: the repeated part moved into a subroutine.
+# Same motion as 02a. Each step is now just its position and a one-byte call.
+begin
+  4000 step
+  5000 step
+  6000 step
+  7000 step
+  8000 step
+repeat
+
+# Takes a position from the stack, sends servo 0 there and waits.
+sub step
+  0 servo
+  500 delay
+  return

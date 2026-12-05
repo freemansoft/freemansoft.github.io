@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maestro WebUSB Control Center</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Maestro WebUSB Control Center</h1></header>
+<div id="status" role="status" aria-live="polite">Not connected</div>
+<main>
+<div class="connect-bar">
+<button id="connect">Connect to Maestro</button> <button id="disconnect" disabled>Disconnect</button>
+<span id="device-id"></span>
+</div>
+<p id="support" class="note"></p>
+
+<div role="tablist" aria-label="Sections" id="tabs">
+<button role="tab" id="tab-status" aria-controls="panel-status">Status</button>
+<button role="tab" id="tab-sequences" aria-controls="panel-sequences">Sequences <span class="tab-badge">playing</span></button>
+<button role="tab" id="tab-script" aria-controls="panel-script">Script</button>
+<button role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
+</div>
+
+<!-- Each tab's panels are drawn into its .panels box by app.js. -->
+<section role="tabpanel" id="panel-status" aria-labelledby="tab-status" hidden>
+<div class="panels" id="out-status"></div>
+<h3>Log</h3>
+<pre id="log" role="log"></pre>
+</section>
+
+<section role="tabpanel" id="panel-sequences" aria-labelledby="tab-sequences" hidden>
+<div class="panels" id="out-sequences"></div>
+</section>
+
+<section role="tabpanel" id="panel-script" aria-labelledby="tab-script" hidden>
+<div class="panels" id="out-script"></div>
+</section>
+
+<section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+<p class="note">Settings are stored on the Maestro and written only when you click a <b>Save</b> or
+<b>Apply</b> button here (SET_PARAMETER 0x82, then REINITIALIZE 0x90). The Status and Sequences tabs
+only send targets (SET_TARGET 0x85), always inside each channel's stored min and max.</p>
+<div class="panels" id="out-settings"></div>
+</section>
+</main>
+
+<!-- Help shown above the Channels table (channels-panel.js). -->
+<template id="channel-help">
+<details class="help"><summary>About these settings</summary>
+<p class="note">The Micro Maestro has three modes (the Mini Maestros add Servo Multiplied).
+<b>Servo</b> sends servo pulses. <b>Input</b> reads the pin's voltage, 0–5 V as 0–1023 (analog on
+every Micro channel; read it as a digital input by comparing to a threshold). <b>Output</b> drives
+the pin low or high. Servo and Output both drive the pin, so set a channel to them only if nothing
+else drives that pin (a potentiometer's wiper, for example, would be pushed against the Maestro's
+output).</p>
+<p class="note"><b>Home</b> is what the channel does when the Maestro starts up, and on a serial
+timeout or error: <i>off</i> stops its pulses (a servo goes limp), <i>ignore</i> keeps the current
+target (at power-up there is none, so it starts off), and <i>go to</i> moves it to the position in
+the box next to it, which must be between min and max. On an Output row the choices are
+<i>low (0)</i> (stored as off, target 0), <i>no change</i> (stored as ignore: an error leaves the
+pin as it is) and <i>high (1)</i> (stored as go to 2000 µs). Pololu's user's guide says any target
+below 1500 µs drives an output low. An output with <i>no change</i> was measured starting low at
+power-up (target 0); <i>low (0)</i> stores that same target 0. Inputs are always ignore.</p>
+<p class="note"><b>Save</b> writes the row to the Maestro's flash. If you changed the mode, it saves
+the mode with the settings Pololu's tools use for it; for Servo, the boxes, which start at factory
+values. Otherwise it saves the row's settings (the servo boxes are enabled only while the row's mode
+is Servo); min and max are stored in 16 µs steps, and a servo can bind or strain if driven past its
+mechanical range. Saving reinitializes the Maestro, which briefly turns off every servo and output;
+the page then sends each one back to its target, kept inside the new limits, except the channel
+whose mode changed. Unsaved edits in other rows are kept.</p>
+<p class="note"><b>Speed</b> limits how fast the Maestro moves a servo toward any new target, from
+USB, serial or a script. 0 means no limit; otherwise 1–3968, in (0.25 µs)/(10 ms), so 1 is 25 µs per
+second. Speeds above 31 are stored with less precision, so the saved value can be a little lower.</p>
+<p class="note"><b>Accel</b> limits how quickly that speed can build up, so the servo eases into a
+move. 0 means no limit; otherwise 1–255, in (0.25 µs)/(10 ms)/(80 ms), so 1 lets the speed grow by
+one speed unit every 80 ms.</p>
+<p class="note"><b>Range</b> is used only by the Mini SSC serial protocol, whose 8-bit targets go from
+0 to 254: 0 is neutral minus range, 127 is neutral, and 254 is neutral plus range. It doesn't affect
+targets from USB, this page, a script or Pololu's own serial commands. It is 31.75–1587.5 µs, stored
+in 31.75 µs steps; the factory value 476.25 µs maps 0–254 to about 1024–1976 µs around a 1500 µs
+neutral.</p>
+<p class="note">Speed and accel units are from Pololu's user's guide, at the default 20 ms servo
+period. Range's meaning and limits are from Pololu's USB SDK.</p>
+</details>
+</template>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

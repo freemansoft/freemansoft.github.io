@@ -1,0 +1,15 @@
+# Checks the wire from channel 5 (Output) to channel 3 (Input).
+# Drives 5 high, then low, reads 3 each time, and lights the red LED
+# only while the reading matches. A steady LED blink means the wire works;
+# a dark LED means it doesn't.
+begin
+  8000 5 servo  50 delay        # output high (6000 or more is high)
+  3 get_position 512 greater_than
+  0 5 servo  50 delay           # output low
+  3 get_position 512 less_than
+  logical_and
+  if led_on else led_off endif
+  500 delay
+  led_off
+  500 delay
+repeat

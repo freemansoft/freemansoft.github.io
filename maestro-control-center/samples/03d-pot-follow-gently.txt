@@ -1,0 +1,27 @@
+# The potentiometer on channel 4 steers servo 0, gently: for a servo powered
+# from USB, or any supply that sags when the servo works hard.
+#
+# 03a sends a new target thousands of times a second, and the pot's reading
+# jitters by a count or two, so the servo never rests and keeps drawing
+# current. Powered from USB, that can pull the voltage down far enough to
+# reset the Maestro (it drops off USB). This version:
+#   - limits the servo's speed, so it doesn't draw a surge on every move;
+#   - only sends a new target when the pot has moved more than a little
+#     (a deadband of 40 quarter-µs, about 10 pot counts);
+#   - waits 20 ms between readings.
+# A separate supply for the servos is still the real fix.
+40 0 speed
+0                                   # the last target sent (none yet)
+begin
+  4 get_position 4 times 4000 plus  # last new        (new = 4000-8092)
+  dup 2 pick minus                  # last new diff
+  dup 0 less_than if negate endif   # last new |diff|
+  40 greater_than
+  if
+    swap drop                       # new
+    dup 0 servo                     # new, kept as the last target
+  else
+    drop                            # last
+  endif
+  20 delay
+repeat
