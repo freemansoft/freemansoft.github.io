@@ -47,11 +47,20 @@
 <template id="channel-help">
 <details class="help"><summary>About these settings</summary>
 <p class="note">The Micro Maestro has three modes (the Mini Maestros add Servo Multiplied).
-<b>Servo</b> sends servo pulses. <b>Input</b> reads the pin's voltage, 0–5 V as 0–1023 (analog on
-every Micro channel; read it as a digital input by comparing to a threshold). <b>Output</b> drives
-the pin low or high. Servo and Output both drive the pin, so set a channel to them only if nothing
-else drives that pin (a potentiometer's wiper, for example, would be pushed against the Maestro's
-output).</p>
+<b>Servo</b> sends servo pulses. <b>Servo Multiplied</b> (Mini only) is a servo that gets a pulse
+only every <i>multiplier</i> × period (Servo multiplier, under Device settings), for devices that
+want slower pulses; many hobby servos stop responding when pulses come too seldom (the Mini 18 test
+servo worked at 60 ms and not at 80 ms). <b>Input</b> reads the pin's voltage, 0–5 V as 0–1023:
+analog on every channel of the Micro and the Mini 12, and on channels 0–11 of the Mini 18 and 24;
+their channels 12 and up are digital-only and read 0 (low) or 1023 (high). An analog input can
+also be read as digital by comparing it to a threshold. <b>Output</b> drives the pin low or high.
+Servo and Output both drive the pin, so set a channel to them only if nothing else drives that pin
+(a potentiometer's wiper, for example, would be pushed against the Maestro's output).</p>
+<p class="note"><b>PWM</b> (Mini Maestros only): one channel can also send hardware PWM, channel 8
+on the Mini 12 and channel 12 on the Mini 18 and 24. There's no PWM mode to store: set that channel
+to <b>Output</b> here, then turn PWM on in the Status tab's <b>PWM output</b> section, or from a
+script with the <code>pwm</code> command. PWM isn't stored, so it's off after power-up, a reset or
+a save; a script set to run at startup can turn it on by itself.</p>
 <p class="note"><b>Home</b> is what the channel does when the Maestro starts up, and on a serial
 timeout or error: <i>off</i> stops its pulses (a servo goes limp), <i>ignore</i> keeps the current
 target (at power-up there is none, so it starts off), and <i>go to</i> moves it to the position in

@@ -1,16 +1,16 @@
 // Pololu Maestro native USB protocol over WebUSB. No page code here.
 //
 // Requests, parameter IDs and encodings follow Pololu's USB SDK (Maestro/Usc, MIT license);
-// docs/maestro-usb-protocol.md says which were measured on a Micro Maestro 6.
+// docs/maestro-usb-protocol.md says which were measured on a Micro Maestro 6 or a Mini Maestro 18.
 // tools/maestro_usb.py holds the same constants for the Python tools; keep them in sync.
 // Everything that differs between Maestro models is in web/models/, one file per model.
 
-import { modelFor } from "./models/index.js";
+import { modelFor, isKnownModel } from "./models/index.js";
 
 export const VENDOR_ID = 0x1ffb;
 
 const REQUEST = {
-  GET_PARAMETER: 0x81, SET_PARAMETER: 0x82, GET_VARIABLES: 0x83, SET_TARGET: 0x85, REINITIALIZE: 0x90,
+  GET_PARAMETER: 0x81, SET_PARAMETER: 0x82, SET_TARGET: 0x85, SET_PWM: 0x8a, REINITIALIZE: 0x90,
   ERASE_SCRIPT: 0xa0, WRITE_SCRIPT: 0xa1, SET_SCRIPT_DONE: 0xa2, RESTART_SCRIPT_AT_SUBROUTINE: 0xa3,
   RESTART_SCRIPT_AT_SUBROUTINE_WITH_PARAMETER: 0xa4, RESTART_SCRIPT: 0xa5,
 };
@@ -30,6 +30,12 @@ export const USER_GUIDE = "https://www.pololu.com/docs/0j40/all";
 
 // What each serial mode does: user's guide, section 5.a Serial Settings.
 export const SERIAL_MODES = ["USB Dual Port", "USB Chained", "UART, detect baud rate", "UART, fixed baud rate"];
+// In this mode (the factory default) the Maestro sends no servo pulses until it has detected
+// the baud rate from a 0xAA byte on its RX pin; meanwhile its yellow LED blinks slowly (user's
+// guide 1.c). Targets are still accepted and reported, and outputs still work (measured on a
+// Mini Maestro 18: no pulses on a Servo channel, Output High and Low fine).
+const SERIAL_MODE_DETECT_BAUD = 2;
+export const isDetectBaud = (serialMode) => serialMode === SERIAL_MODE_DETECT_BAUD;
 
 // ---- Device settings (every model) ----
 
@@ -50,10 +56,13 @@ const DEVICE_PARAMS = [
 export const spbrgToBps = (spbrg) => spbrg ? Math.floor((12e6 + Math.floor((spbrg + 1) / 2)) / (spbrg + 1)) : 0;
 export const bpsToSpbrg = (bps) => bps ? Math.floor((12e6 - Math.floor(bps / 2)) / bps) : 0;
 
+// DEVICE_PARAMS plus the model's own device settings (ENABLE_PULLUPS on the Mini 24).
+const deviceParams = (model) => [...DEVICE_PARAMS, ...model.deviceParams.map(p => [p.key, p.id, p.size, p.lo, p.hi])];
+
 // Check device settings against their stored ranges and the model's timing fields.
 function deviceWrites(model, device) {
   const writes = [];
-  for (const [key, id, size, lo, hi] of DEVICE_PARAMS) {
+  for (const [key, id, size, lo, hi] of deviceParams(model)) {
     const v = device[key];
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${key} must be ${lo}–${hi}, not ${v}`);
     writes.push([id, size, v]);
@@ -77,7 +86,7 @@ export const HOME_OFF = 0, HOME_IGNORE = 1;
 
 // Speed is stored as one byte, (mantissa << 3) | exponent, meaning mantissa × 2^exponent
 // (SDK normalSpeedToExponentialSpeed), so values above 31 lose their low bits.
-export const speedToByte = (v) => {
+const speedToByte = (v) => {
   let e = 0;
   while (v >= 32 && e < 7) { v >>= 1; e++; }
   return v >= 32 ? 0xff : (v << 3) | e;
@@ -112,10 +121,16 @@ export const HOME_POSITION = { key: "home", label: "Home position", unit: "µs",
 // The nearest value a field can store: clamped to its range and rounded to its step.
 export const snapField = (field, v) => field.decode(field.encode(clamp(v, field.lo, field.hi)));
 
+// Servo Multiplied (Mini Maestros only) is a servo whose pulses come every multiplier × period
+// instead of every period; everything else about it is a servo's.
+export const isServoMode = (mode) => mode === "Servo" || mode === "Servo Multiplied";
+
 // The settings Pololu's tools store with each mode (SDK fixSettings), as stored values.
 // Servo is Pololu's factory servo settings.
+const SERVO_SETTINGS = { home: 0, min: 62, max: 125, neutral: 6000, range: 15, speed: 0, accel: 0 };
 export const MODE_SETTINGS = {
-  Servo:  { home: 0, min: 62, max: 125, neutral: 6000, range: 15, speed: 0, accel: 0 },
+  Servo: SERVO_SETTINGS,
+  "Servo Multiplied": SERVO_SETTINGS,
   Input:  { home: 1, min: 0,  max: 16,  neutral: 1024, range: 15, speed: 0, accel: 0 },
   Output: { home: 0, min: 62, max: 125, neutral: 6000, range: 15, speed: 0, accel: 0 },
 };
@@ -170,8 +185,20 @@ export function channelFromSdkUnits(n, notes = []) {
 export const OUTPUT_HIGH_TARGET = MODE_SETTINGS.Output.max * 64;   // 8000
 export const isOutputHigh = (target) => target >= 6000;
 
+// The Mini Maestros' hardware PWM output (user's guide 4.a): on time and period in units of
+// 1/48 µs; the period is at most 16384. The step the hardware can set grows with the period:
+// on time in steps of 1 up to a period of 1024, 4 up to 4096, 16 above. 1020, 4080 and 16320
+// are Pololu's recommended periods: they allow both 0% and 100% (1024, 4096 and 16384 don't).
+export const PWM_PERIODS = [1020, 4080, 16320];
+const PWM_MAX_PERIOD = 16384;
+export const pwmOnTimeStep = (period) => period <= 1024 ? 1 : period <= 4096 ? 4 : 16;
+export const PWM_UNITS_PER_US = 48;
+
 // Inputs: the position of an Input channel is its reading, 0–1023 for 0–5 V (user's guide).
+// On channels with digital-only inputs (Mini 18 and 24, channel 12 and up) it is 1023 for high
+// and 0 for low (measured on a Mini 18, channel 15 driven by an Output); high from halfway up.
 export const inputVolts = (position) => position * 5 / 1023;
+export const isInputHigh = (position) => position >= 512;
 
 // Convert servo settings in display units ({min, max, neutral, range, speed, accel}) plus a
 // stored home (HOME_OFF, HOME_IGNORE or a go-to target in quarter-µs) to stored values,
@@ -198,6 +225,8 @@ export class Maestro {
   #queue = Promise.resolve();
   #pendingTargets = new Map();
   #flush = null;               // the queued operation that sends #pendingTargets, if any
+  #pendingPwm = null;          // the latest [onTime, period] not yet sent
+  #pwmFlush = null;            // the queued operation that sends it, if any
 
   // device: an opened WebUSB USBDevice. log: function for progress messages.
   constructor(device, { log }) {
@@ -208,6 +237,7 @@ export class Maestro {
   }
 
   get device() { return this.#device; }
+  get known() { return isKnownModel(this.model); }   // a Maestro model this app knows
   get serialNumber() { return this.#device.serialNumber; }
   get firmware() {
     const d = this.#device;
@@ -253,10 +283,8 @@ export class Maestro {
   // SET_PARAMETER: wValue is the value, wIndex is (size << 8) | parameter ID. Stored in flash.
   #setParameter(id, size, value) { return this.#out(REQUEST.SET_PARAMETER, value, (size << 8) | id); }
 
-  async #getVariables() {
-    const v = await this.#in(REQUEST.GET_VARIABLES, 256);
-    return { bytes: v.byteLength, ...this.model.decodeVariables(v) };
-  }
+  // Status: one request on the Micro, four on a Mini (see the model files).
+  #getVariables() { return this.model.readVariables((request, length) => this.#in(request, length)); }
 
   // SET_TARGET: wValue is the target in quarter-µs (0 stops a servo's pulses), wIndex the channel.
   #setTarget(ch, quarterUs) { return this.#out(REQUEST.SET_TARGET, quarterUs, ch); }
@@ -265,6 +293,9 @@ export class Maestro {
   async #reinitialize() {
     await this.#out(REQUEST.REINITIALIZE);
     await new Promise(resolve => setTimeout(resolve, 50));  // the SDK waits 50 ms
+    // On a Mini, reinitializing can set performance flags that mean nothing; the SDK reads
+    // the variables once to clear them.
+    if (this.model.performanceFlags) await this.#getVariables();   // Minis only
   }
 
   // ---- operations ----
@@ -316,18 +347,50 @@ export class Maestro {
     return this.#flush;
   }
 
+  // Set the PWM output (Mini Maestros only): on time 0–period and period 1–16384, in units of
+  // 1/48 µs (SET_PWM: wValue on time, wIndex period, as the SDK's setPWM sends them). The
+  // channel must be in Output mode. Like setTargetSoon, only the latest setting is sent.
+  setPwmSoon(onTime, period) {
+    if (this.model.pwmChannel === undefined) return this.#noPwm();
+    if (!(Number.isInteger(period) && period >= 1 && period <= PWM_MAX_PERIOD))
+      return Promise.reject(new Error(`PWM period must be 1–${PWM_MAX_PERIOD}, not ${period}`));
+    if (!(Number.isInteger(onTime) && onTime >= 0 && onTime <= period))
+      return Promise.reject(new Error(`PWM on time must be 0–${period}, not ${onTime}`));
+    this.#pendingPwm = [onTime, period];
+    if (!this.#pwmFlush) {
+      this.#pwmFlush = this.#run(async () => {
+        this.#pwmFlush = null;
+        if (!this.#pendingPwm) return;      // disablePwm() came after it
+        const [on, per] = this.#pendingPwm;
+        this.#pendingPwm = null;
+        await this.#out(REQUEST.SET_PWM, on, per);
+      });
+    }
+    return this.#pwmFlush;
+  }
+
+  #noPwm() { return Promise.reject(new Error(`the ${this.model.name} has no PWM output`)); }
+
+  // Turn the PWM output off, as the SDK's disablePWM does: target 0 on the PWM channel.
+  disablePwm() {
+    if (this.model.pwmChannel === undefined) return this.#noPwm();
+    this.#pendingPwm = null;
+    return this.setTargetSoon(this.model.pwmChannel, 0);
+  }
+
   // Read the stored settings, keep them in this.settings and return them:
-  //   device: the DEVICE_PARAMS values, plus timing (the model's timing fields);
+  //   device: the DEVICE_PARAMS values and the model's deviceParams, plus timing (the
+  //   model's timing fields);
   //   scriptCrc; scriptDone, the stored SCRIPT_DONE: true if the script does NOT run at startup
   //   (whether it's running now is GET_VARIABLES' scriptDone);
   //   channels: each channel's mode and settings block, as stored (see SERVO_FIELDS,
   //   targetLimits and channelToSdkUnits for their units).
   readSettings() {
-    if (!this.model.supported) return Promise.reject(new Error(`${this.model.name} is not decoded yet`));
+    if (!this.known) return Promise.reject(new Error(`${this.model.name} isn't supported`));
     return this.#run(async () => {
       const p = (id, size) => this.#getParameter(id, size);
       const device = {};
-      for (const [key, id, size] of DEVICE_PARAMS) device[key] = await p(id, size);
+      for (const [key, id, size] of deviceParams(this.model)) device[key] = await p(id, size);
       device.timing = await this.model.timing.read(p);
       const settings = {
         device,
@@ -447,7 +510,7 @@ export class Maestro {
   // script at startup (SCRIPT_DONE 0), the new script starts, otherwise it stays stopped.
   // Everything is checked before the old script is erased.
   uploadScript(compiled) {
-    if (!this.model.supported) return Promise.reject(new Error(`${this.model.name} is not decoded yet`));
+    if (!this.known) return Promise.reject(new Error(`${this.model.name} isn't supported`));
     return this.#run(async () => {
       const limits = this.model.script;
       if (compiled.mini !== limits.mini)

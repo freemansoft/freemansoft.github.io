@@ -1,9 +1,10 @@
 # Sample scripts
 
 Maestro scripts for trying the Script tab: open one with **Open file…** (or drop it on the
-editor), then upload it with the upload button and start it with ▶. They're written for the test board in the main
-README: a Micro Maestro 6 with servos on channels 0 and 1, a potentiometer on channel 4
-(Input), and a wire from channel 5 (Output) to channel 3 (Input). Each file says what it needs.
+editor), then upload it with the upload button and start it with ▶. They're written for the Micro Maestro 6 test board in
+the main README: servos on channels 0 and 1, a potentiometer on channel 4 (Input), and a
+wire from channel 5 (Output) to channel 3 (Input). `09-mini-serial-output.txt` is for a
+Mini Maestro (12, 18 or 24) instead. Each file says what it needs.
 
 Pololu's compiler gives the same bytes for every one of them (they're in
 `tools/bytecode-reference/golden.json`), and `tests/samples.test.mjs` checks the sizes below.

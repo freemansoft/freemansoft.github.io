@@ -1,6 +1,6 @@
 // The page: connecting, the tabs, one shared status poll, and saving. Each panel draws one
 // part of a tab:
-//   Status     controls-panel.js   servo sliders and output buttons
+//   Status     controls-panel.js   servo sliders, output buttons and a Mini's PWM output
 //              status-panel.js     live status (the log is in index.html)
 //   Sequences  sequences-panel.js  sequences, played from this page
 //   Script     scripts-panel.js    the script editor, upload, run and live script state
@@ -11,7 +11,7 @@
 // where ctx is {maestro, settings, vars, save}.
 
 import { webUsbProblem, chooseMaestro, watchUnplug } from "./connection.js";
-import { $, esc, log, report } from "./ui.js";
+import { $, esc, log, report, failed } from "./ui.js";
 import * as devicePanel from "./device-panel.js";
 import * as filePanel from "./file-panel.js";
 import * as channelsPanel from "./channels-panel.js";
@@ -43,10 +43,10 @@ const context = (vars) => ({ maestro: session.maestro, settings: session.setting
 // failed read never leaves half-wired controls. drafts: unsaved row edits to put back.
 async function refresh(drafts = new Map()) {
   const s = session;
-  if (!s.maestro.model.supported) {
-    showPlaceholders(`${esc(s.maestro.model.name)} is not decoded yet.`);
+  if (!s.maestro.known) {
+    showPlaceholders(`${esc(s.maestro.model.name)} isn't supported.`);
     $("out-status").innerHTML = `<h2>${esc(s.maestro.model.name)}</h2><p>Serial number <b>${esc(s.maestro.serialNumber)}</b></p>` +
-      `<p class="bad">${esc(s.maestro.model.name)} is not decoded yet; only the Micro Maestro 6 is.</p>`;
+      `<p class="bad">${esc(s.maestro.model.name)} isn't a Maestro this app knows.</p>`;
     return;
   }
   s.settings = await s.maestro.readSettings();
@@ -64,7 +64,7 @@ async function refreshOrOfferRetry(drafts) {
   try {
     await refresh(drafts);
   } catch (e) {
-    report(`reading the Maestro failed: ${e.message ?? e}`, { error: true });
+    failed("reading the Maestro")(e);
     showPlaceholders("Couldn't read the Maestro's settings; see the Status tab.");
     $("out-status").innerHTML = '<p class="bad">Couldn\'t read the Maestro\'s settings. ' +
       '<button id="retry">Try again</button></p>';
@@ -88,7 +88,7 @@ async function save(describe, ch, operation, { keepEdits = true } = {}) {
     await operation();
     report(describe, { ok: true });
   } catch (e) {
-    report(`save failed: ${e.message ?? e}`, { error: true });
+    failed("save")(e);
   }
   if (session === s) await refreshOrOfferRetry(drafts);
   setLocked(false);
@@ -102,7 +102,7 @@ function setLocked(locked) {
 
 // ---- Polling ----
 
-// One poll for all panels: each GET_VARIABLES result goes to every panel's update().
+// One poll for all panels: each status read goes to every panel's update().
 let polling = false, pollTimer = null;
 
 function startPolling() {
@@ -127,7 +127,7 @@ function schedulePoll() {
       const ctx = context(vars);
       for (const p of PANELS) p.update?.(ctx);
     } catch (e) {
-      report(`reading status failed: ${e.message ?? e}`, { error: true });
+      failed("reading status")(e);
       stopPolling();
       return;
     }
@@ -176,7 +176,7 @@ $("connect").onclick = async () => {
   try {
     maestro = await chooseMaestro(log);
   } catch (e) {
-    report(`connect failed: ${e.message ?? e}`, { error: true });
+    failed("connect")(e);
     $("connect").disabled = false;
     return;
   }

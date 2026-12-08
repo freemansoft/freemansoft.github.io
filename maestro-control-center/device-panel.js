@@ -1,7 +1,7 @@
 // The Maestro's identity and its device-wide stored settings (serial, timing), with Save.
 
-import { SERIAL_MODES, USER_GUIDE, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
-import { $, esc, hex, table, log, report, help } from "./ui.js";
+import { SERIAL_MODES, USER_GUIDE, isDetectBaud, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
+import { $, esc, hex, table, log, report, help, DETECT_BAUD_WARNING } from "./ui.js";
 
 // A link to a section of Pololu's user's guide, opened in a new tab.
 const guide = (section, title) =>
@@ -29,13 +29,16 @@ const CHECKS = [
 const numberBox = (id, f, value) =>
   `<input type="number" id="${id}" min="${f.lo}" max="${f.hi}" step="${f.step}" value="${value}" aria-label="${f.label}">`;
 
+// The device settings shown as check boxes: every model's, then the model's own (all 0 or 1).
+const checks = (model) => [...CHECKS, ...model.deviceParams];
+
 export function render({ maestro, settings }) {
   const d = settings.device, timing = maestro.model.timing;
   const rows = [
     ["Serial mode", `<select id="dev-serialMode" aria-label="Serial mode">` +
       SERIAL_MODES.map((m, i) => `<option value="${i}"${i === d.serialMode ? " selected" : ""}>${m}</option>`).join("") + "</select>"],
     ...FIELDS.map(f => [f.label + (f.unit ? ` (${f.unit})` : ""), numberBox(`dev-${f.key}`, f, f.fromStored(d))]),
-    ...CHECKS.map(c => [c.label, `<input type="checkbox" id="dev-${c.key}"${d[c.key] ? " checked" : ""} aria-label="${c.label}">`]),
+    ...checks(maestro.model).map(c => [c.label, `<input type="checkbox" id="dev-${c.key}"${d[c.key] ? " checked" : ""} aria-label="${c.label}">`]),
     ...timing.fields.map(f => [f.label, numberBox(`dev-t-${f.key}`, f, d.timing[f.key])]),
     ["Period between pulses", `<span id="dev-period"></span>`],
     // SCRIPT_DONE is stored: whether the script runs at startup, not whether it runs now.
@@ -45,11 +48,15 @@ export function render({ maestro, settings }) {
   return help("About settings",
     '<p class="note">Settings are stored on the Maestro and written only when you click a <b>Save</b> or ' +
     "<b>Apply</b> button here (SET_PARAMETER 0x82, then REINITIALIZE 0x90). The Status and Sequences tabs " +
-    "only send targets (SET_TARGET 0x85), always inside each channel's stored min and max.</p>" +
+    "only send live commands: targets (SET_TARGET 0x85), always inside each channel's stored min and max, " +
+    "and on a Mini Maestro, the PWM output (SET_PWM 0x8A). They never change stored settings.</p>" +
     `<p class="note">The device settings are explained in Pololu's Maestro user's guide: serial mode, baud rate and timeout in ${guide("5.a", "Serial Settings")}; device number and Mini SSC offset in ${guide("5.c", "Command Protocols")}; CRC in ${guide("5.d", "Cyclic Redundancy Check")}.</p>`) +
     `<h2>${esc(maestro.model.name)}</h2><p>Serial number <b>${esc(maestro.serialNumber)}</b>, ` +
     `firmware ${esc(maestro.firmware)}, INITIALIZED = ${maestro.initialized}</p>` +
+    (maestro.model.tested ? "" : `<p class="bad">This app hasn't been tried on a ${esc(maestro.model.name)}; ` +
+      "it follows Pololu's USB SDK for it. Please report what works and what doesn't.</p>") +
     "<h3>Device settings (stored)</h3>" + table(["Setting", "Value"], rows) +
+    `<div id="dev-baud-warning"${isDetectBaud(d.serialMode) ? "" : " hidden"}>${DETECT_BAUD_WARNING}</div>` +
     '<p><button id="dev-save">Save device settings</button></p>';
 }
 
@@ -73,11 +80,13 @@ export function wire({ maestro, settings, save }) {
     };
   }
   showPeriod();
+  // Warn about detect-baud mode as soon as it's chosen, before it's saved.
+  $("dev-serialMode").onchange = () => { $("dev-baud-warning").hidden = !isDetectBaud(+$("dev-serialMode").value); };
 
   $("dev-save").onclick = () => {
     const device = { ...settings.device, serialMode: +$("dev-serialMode").value, timing: {} };
     for (const f of FIELDS) Object.assign(device, f.toStored(+$(`dev-${f.key}`).value));
-    for (const c of CHECKS) device[c.key] = $(`dev-${c.key}`).checked ? 1 : 0;
+    for (const c of checks(maestro.model)) device[c.key] = $(`dev-${c.key}`).checked ? 1 : 0;
     for (const f of timing.fields) device.timing[f.key] = +$(`dev-t-${f.key}`).value;
     if (Object.keys(device).every(k => k === "timing" || device[k] === settings.device[k]) &&
         timing.fields.every(f => device.timing[f.key] === settings.device.timing[f.key]))

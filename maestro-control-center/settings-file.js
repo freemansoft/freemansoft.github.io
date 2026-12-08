@@ -6,7 +6,7 @@
 // 0–3968). The file also carries things the Maestro doesn't store: channel names,
 // sequences (read and written by sequence-file.js), and the script's source.
 
-import { channelToSdkUnits, channelFromSdkUnits, spbrgToBps, bpsToSpbrg } from "./maestro.js";
+import { channelToSdkUnits, channelFromSdkUnits, spbrgToBps, bpsToSpbrg, isServoMode } from "./maestro.js";
 import { readSequences, sequencesXml } from "./sequence-file.js";
 
 // Serial modes in stored order, as the file names them.
@@ -175,6 +175,7 @@ export function settingsFromMaestro(stored, extras = {}) {
     enableCrc: !!d.enableCrc,
     serialDeviceNumber: d.deviceNumber,
     miniSscOffset: d.miniSscOffset,
+    ...(d.enablePullups === undefined ? {} : { enablePullups: !!d.enablePullups }),
     timing: { ...d.timing },
     channels: stored.channels.map((c, ch) => ({ name: extras.names?.[ch] ?? "", ...channelToSdkUnits(c) })),
     sequences: extras.sequences ?? [],
@@ -202,6 +203,8 @@ export function settingsToMaestro(s, model) {
     deviceNumber: s.serialDeviceNumber, miniSscOffset: s.miniSscOffset,
     timing: Object.fromEntries(model.timing.fields.map(f => [f.key, s.timing[f.key]])),
   };
+  // Pull-ups (Mini 24 only): a file without them leaves them off, as Control Center does.
+  if (model.deviceParams.some(p => p.key === "enablePullups")) device.enablePullups = s.enablePullups ? 1 : 0;
   if (device.deviceNumber > 127) errors.push(`Serial device number ${device.deviceNumber} is above 127.`);
   if (device.miniSscOffset > 254) errors.push(`Mini SSC offset ${device.miniSscOffset} is above 254.`);
   for (const f of model.timing.fields) {
@@ -226,7 +229,7 @@ export function settingsToMaestro(s, model) {
   });
   if ("servosAvailable" in device.timing)
     s.channels.forEach((c, ch) => {
-      if (c.mode === "Servo" && ch >= device.timing.servosAvailable)
+      if (isServoMode(c.mode) && ch >= device.timing.servosAvailable)
         notes.push(`Channel ${ch} is a Servo, but servos available is ${device.timing.servosAvailable}.`);
     });
   return { device, channels, notes, errors };

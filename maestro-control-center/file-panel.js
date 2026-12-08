@@ -4,7 +4,7 @@
 import { parseSettingsFile, serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "./settings-file.js";
 import { SERIAL_MODES } from "./maestro.js";
 import { loadExtras, saveExtras } from "./extras.js";
-import { $, esc, table, report, download, help } from "./ui.js";
+import { $, esc, table, report, download, help, failed } from "./ui.js";
 
 export function render() {
   return "<h3>Settings file</h3>" +
@@ -21,13 +21,17 @@ export function render() {
 }
 
 // The settings that differ between two files' contents, as [setting, on the Maestro, in the file].
-function differences(a, b) {
+// Pull-ups are compared only on a model that has them (the Mini 24), a missing value read as off
+// as applying the file does; on other models a file's pull-ups are ignored.
+function differences(a, b, model) {
   const rows = [];
+  const pullups = model.deviceParams.some(p => p.key === "enablePullups");
   const device = [
     ["Serial mode", (s) => SERIAL_MODES[s.serialMode]], ["Fixed baud rate", (s) => s.fixedBaudRate],
     ["Serial timeout (10 ms)", (s) => s.serialTimeout], ["Serial CRC", (s) => s.enableCrc],
     ["Never sleep", (s) => s.neverSuspend], ["Serial device number", (s) => s.serialDeviceNumber],
     ["Mini SSC offset", (s) => s.miniSscOffset],
+    ...(pullups ? [["Enable pull-ups", (s) => !!s.enablePullups]] : []),
     ...Object.keys({ ...a.timing, ...b.timing }).map(k => [k, (s) => s.timing[k]]),
   ];
   for (const [label, get] of device) if (get(a) !== get(b)) rows.push([label, get(a), get(b)]);
@@ -52,7 +56,7 @@ export function wire({ maestro, save }) {
           "applying this file in Control Center could replace the Maestro's script with an empty one."
         : "Settings file exported, with the names and sequences, and the script from the Script tab.", { ok: true });
     } catch (e) {
-      report(`export failed: ${e.message ?? e}`, { error: true });
+      failed("export")(e);
     }
   };
 
@@ -73,13 +77,15 @@ export function wire({ maestro, save }) {
     const s = parsed.settings;
     const list = (title, items, cls = "") => items.length
       ? `<p class="${cls}"><b>${title}</b></p><ul class="${cls}">` + items.map(i => `<li>${esc(i)}</li>`).join("") + "</ul>" : "";
-    const changes = differences(current, s);
+    const changes = differences(current, s, maestro.model);
     const ignored = [];
     const have = current.sequences.length;
     if (s.sequences.length || have)
       ignored.push(s.sequences.length
         ? `${s.sequences.length} sequence(s): they replace the ${have} on the Sequences tab.`
         : `The file has no sequences, so applying it removes the ${have} on the Sequences tab.`);
+    if (s.enablePullups !== undefined && !maestro.model.deviceParams.some(p => p.key === "enablePullups"))
+      ignored.push(`EnablePullups=${s.enablePullups}: only the Mini Maestro 24 has pull-ups.`);
     if (s.script.trim()) ignored.push("A script: it replaces the one on the Script tab, but isn't uploaded; upload it from the Script tab.");
     if (s.scriptDone !== current.scriptDone)
       ignored.push(`ScriptDone=${s.scriptDone}: not applied, so applying this file never starts or stops a script.`);

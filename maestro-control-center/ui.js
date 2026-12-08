@@ -1,5 +1,7 @@
 // Small helpers shared by the page's panels.
 
+import { USER_GUIDE, isDetectBaud } from "./maestro.js";
+
 export const $ = (id) => document.getElementById(id);
 
 // Escape text from the device (or anywhere not written in this code) before it goes in HTML.
@@ -31,6 +33,22 @@ export function report(msg, { error = false, ok = false } = {}) {
   void el.offsetWidth;          // restart the flash animation
   el.classList.add("flash");
 }
+
+// The warning shown on the Status, Sequences and Settings tabs while the serial mode is
+// "UART, detect baud rate" (see SERIAL_MODE_DETECT_BAUD in maestro.js), worded to read right on
+// each of them.
+export const DETECT_BAUD_WARNING = '<div class="callout"><b>No servo pulses until the baud rate is detected.</b> ' +
+  'The serial mode is <b>UART, detect baud rate</b>, so the Maestro sends no servo pulses until it receives ' +
+  "the byte 0xAA on its RX pin; meanwhile its yellow LED blinks slowly. Servo targets are still accepted and " +
+  "shown, but servos won't move. Outputs work as usual. Unless something sends 0xAA to the Maestro, set " +
+  "<b>Serial mode</b> to <b>USB Dual Port</b> under Device settings on the Settings tab and save " +
+  `(<a href="${USER_GUIDE}#1.c" target="_blank" rel="noopener">user's guide 1.c</a>).</div>`;
+// The warning if the stored serial mode needs it, else "".
+export const detectBaudWarning = (settings) => isDetectBaud(settings.device.serialMode) ? DETECT_BAUD_WARNING : "";
+
+// A handler that reports a failure in the status strip: failed("export")(e) shows
+// "export failed: <message>". For a promise: .catch(failed("export")).
+export const failed = (what) => (e) => report(`${what} failed: ${e.message ?? e}`, { error: true });
 
 // Help text folded under a summary line, closed until clicked, so buttons get their own row
 // instead of following a paragraph. html is HTML: escape anything not built here.

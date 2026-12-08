@@ -13,7 +13,7 @@ import { COMMANDS, KEYWORD_HELP } from "./script-commands.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { stopPlayback } from "./sequences-panel.js";
 import { openFile, openDropped, adopt, saveFile, forgetFile, fileName, canSaveInPlace, hasUnsavedChanges } from "./script-file.js";
-import { $, esc, hex, table, report, help } from "./ui.js";
+import { $, esc, hex, table, report, help, failed } from "./ui.js";
 
 const EXAMPLE = `# Move servo 0 back and forth, once a second.
 begin
@@ -147,7 +147,7 @@ export function wire(c) {
     confirm(`Replace the script in the editor? ${fileName() ? `Changes to ${fileName()} haven't` : "It hasn't"} been saved to a file.`);
   $("script-open").onclick = async () => {
     if (!okToReplace()) return;
-    try { load(await openFile()); } catch (e) { report(`opening failed: ${e.message ?? e}`, { error: true }); }
+    try { load(await openFile()); } catch (e) { failed("opening")(e); }
   };
   const saveTo = (saveAs) => async () => {
     try {
@@ -155,7 +155,7 @@ export function wire(c) {
       if (done) report(`Script ${done}`, { ok: true });
       showFile();
     } catch (e) {
-      report(`saving failed: ${e.message ?? e}`, { error: true });
+      failed("saving")(e);
     }
   };
   $("script-save").onclick = saveTo(false);
@@ -171,7 +171,7 @@ export function wire(c) {
     const pending = openDropped(e.dataTransfer);                  // read before the drop's data goes away
     pending.catch(() => {});                                      // a failed read is reported below, or ignored if cancelled
     if (!okToReplace()) return;
-    try { load(await pending); } catch (err) { report(`opening failed: ${err.message ?? err}`, { error: true }); }
+    try { load(await pending); } catch (err) { failed("opening")(err); }
   };
   showFile();
   // Keep Tab as indentation inside the editor; Esc then Tab moves on, as in many code editors.
@@ -207,7 +207,7 @@ export function wire(c) {
       await fn();
       report(describe, { ok: true });
     } catch (e) {
-      report(`${describe.toLowerCase()} failed: ${e.message ?? e}`, { error: true });
+      failed(describe.toLowerCase())(e);
     }
   };
   $("script-stop").onclick = command("Script stopped", () => maestro.stopScript());

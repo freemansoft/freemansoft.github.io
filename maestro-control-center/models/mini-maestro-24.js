@@ -5,6 +5,8 @@ export default miniMaestro({
   productId: 0x008c,
   name: "Mini Maestro 24",
   channels: 24,
-  // Only the 24-channel Mini has ENABLE_PULLUPS (parameter 21, 1 byte, 0 or 1).
-  extraParameters: { ENABLE_PULLUPS: 21 },
+  pwmChannel: 12,
+  // Only the 24-channel Mini has ENABLE_PULLUPS (parameter 21, 1 byte, 0 or 1): the SDK reads
+  // and writes it only when there are more than 18 channels. The key matches the settings file.
+  deviceParams: [{ key: "enablePullups", id: 21, size: 1, lo: 0, hi: 1, label: "Enable pull-ups" }],
 });

@@ -1,9 +1,9 @@
 // The Channels table: each channel's stored mode and settings, with one Save per row.
-// A row's servo boxes are enabled only while its Mode drop-down says Servo.
+// A row's servo boxes are enabled only while its Mode drop-down says Servo (or Servo Multiplied).
 
 import {
   SERVO_FIELDS, HOME_POSITION, MODE_SETTINGS, HOME_OFF, HOME_IGNORE, OUTPUT_HIGH_TARGET,
-  isOutputHigh, snapField, encodeServoSettings,
+  isOutputHigh, isServoMode, snapField, encodeServoSettings,
 } from "./maestro.js";
 import { $, esc, table, log, report } from "./ui.js";
 import { loadExtras } from "./extras.js";
@@ -80,9 +80,9 @@ export function wire({ maestro, settings, save }) {
       for (const f of SERVO_FIELDS) boxes[f.key].value = v[f.key];
     };
 
-    // Enable what the selected mode can change. Only Servo has a go-to position.
+    // Enable what the selected mode can change. Only servos have a go-to position.
     const sync = () => {
-      const servo = sel.value === "Servo";
+      const servo = isServoMode(sel.value);
       for (const b of Object.values(boxes)) b.disabled = !servo;
       hm.disabled = sel.value === "Input";
       hpos.disabled = !servo || hm.value !== "goto";
@@ -93,7 +93,7 @@ export function wire({ maestro, settings, save }) {
     // values otherwise. Going back to the stored mode shows the stored values again.
     const showMode = (mode) => {
       hm.innerHTML = homeOptionsHtml(mode, "");
-      setValues(mode === c.mode ? stored : rowValues(mode, MODE_SETTINGS[mode] ?? MODE_SETTINGS.Servo));
+      setValues(mode === c.mode ? stored : rowValues(mode, MODE_SETTINGS[mode]));
       sync();
     };
     sel.onchange = () => showMode(sel.value);
@@ -124,7 +124,7 @@ export function wire({ maestro, settings, save }) {
             () => maestro.saveHome(ch, outputHome(hm.value)));
         return report(`channel ${ch}: nothing changed to save`);
       }
-      if (want !== "Servo") {
+      if (!isServoMode(want)) {
         if (want !== c.mode) return save(`channel ${ch} is now ${want}`, ch, () => maestro.saveMode(ch, want));
         return report(`channel ${ch}: nothing changed to save`);
       }
@@ -138,7 +138,7 @@ export function wire({ maestro, settings, save }) {
         return report(`channel ${ch} not saved: ${e.message}`, { error: true });
       }
       return want !== c.mode
-        ? save(`channel ${ch} is now Servo: ${describeServo(raw)}`, ch, () => maestro.saveMode(ch, "Servo", raw))
+        ? save(`channel ${ch} is now ${want}: ${describeServo(raw)}`, ch, () => maestro.saveMode(ch, want, raw))
         : save(`channel ${ch} saved: ${describeServo(raw)}`, ch, () => maestro.saveChannelSettings(ch, raw));
     };
 

@@ -170,6 +170,11 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
 
 /* A channel's name beside its number (channel and sequence tables). */
 .channel-name { color: var(--muted); font-size: .85em; }
+/* Text that changes but shouldn't change its column's width: as wide as data-widest, which is
+   laid out invisibly in the same grid cell. */
+.steady-width { display: inline-grid; font-variant-numeric: tabular-nums; }
+.steady-width::before { content: attr(data-widest); visibility: hidden; grid-area: 1 / 1; }
+.steady-width > * { grid-area: 1 / 1; }
 
 /* Settings file section. */
 .file-pick input[type=file] { font: inherit; margin-left: .4rem; }

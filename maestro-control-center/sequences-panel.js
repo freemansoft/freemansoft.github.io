@@ -6,8 +6,8 @@
 // Sequences are kept in this browser per Maestro serial number (extras.js), the same place an
 // imported settings file's sequences go, so settings file exports include them.
 
-import { targetLimits, clamp, isOutputHigh } from "./maestro.js";
-import { $, esc, table, log, report, download, help } from "./ui.js";
+import { targetLimits, clamp, isOutputHigh, isServoMode } from "./maestro.js";
+import { $, esc, table, log, report, download, help, failed, detectBaudWarning } from "./ui.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { SequencePlayer } from "./sequence-player.js";
 import {
@@ -58,7 +58,7 @@ const currentTargets = () => ctx.settings.channels.map(c => c.mode === "Input" ?
 // A servo target kept inside the channel's stored min and max: below min becomes min, above
 // max becomes max. 0 is left alone: it means off. Other modes are left alone.
 function limitServo(c, target) {
-  if (c.mode !== "Servo" || target === 0) return target;
+  if (!isServoMode(c.mode) || target === 0) return target;
   const [lo, hi] = targetLimits(c);
   return clamp(target, lo, hi);
 }
@@ -83,7 +83,7 @@ const player = new SequencePlayer({
   onEnd: (reason, error) => {
     const name = current()?.name ?? "the sequence";
     playingFrame = -1;
-    if (reason === "failed") report(`playing "${name}" failed: ${error.message ?? error}`, { error: true });
+    if (reason === "failed") failed(`playing "${name}"`)(error);
     else if (reason === "done") report(`Finished playing "${name}".`, { ok: true });
     else report(`Stopped "${name}". Each channel stays at its last target.`);
     if ($("seq-root")) draw();
@@ -108,9 +108,9 @@ function showPlaying() {
 
 // ---- Drawing ----
 
-export function render() {
+export function render({ settings }) {
   // Folded like the other help, but opens onto the same yellow note rather than a white panel.
-  return '<details class="help callout-help"><summary>About sequences</summary>' +
+  return detectBaudWarning(settings) + '<details class="help callout-help"><summary>About sequences</summary>' +
     '<div class="callout"><b>Sequences play from this computer, not on the Maestro.</b> As in Pololu\'s ' +
     "Control Center, this page sends each frame's targets over USB and times the frames itself. " +
     "Playback stops if you close or reload this page, disconnect, unplug the Maestro or the computer " +
@@ -151,7 +151,7 @@ export function update(c) { vars = c.vars; }
 
 function channelHeader(c, names) {
   return `Ch ${c.ch}` + (names[c.ch] ? ` <span class="channel-name">${esc(names[c.ch])}</span>` : "") +
-    `<br><span class="channel-name">${c.mode === "Servo" ? `Servo<br>${targetLimits(c).map(q => q / 4).join("–")} µs` : c.mode}</span>`;
+    `<br><span class="channel-name">${esc(c.mode)}${isServoMode(c.mode) ? `<br>${targetLimits(c).map(q => q / 4).join("–")} µs` : ""}</span>`;
 }
 
 // One frame's cell for a channel: µs for a Servo (0 = off), low/high for an Output, and the
@@ -292,7 +292,7 @@ function wireControls() {
       }
     }
     $(`seq-go${i}`).onclick = () => sendFrame(f.targets).then(
-      () => report(`Sent "${f.name}".`), (e) => report(`sending "${f.name}" failed: ${e.message ?? e}`, { error: true }));
+      () => report(`Sent "${f.name}".`), failed(`sending "${f.name}"`));
     $(`seq-cur${i}`).onclick = () => {
       if (!vars) return;
       f.targets = currentTargets();
