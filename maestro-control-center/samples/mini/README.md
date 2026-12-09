@@ -14,7 +14,8 @@ They're written for the Mini Maestro 18 test board in the main README's
 - for `07` only, a wire from TX to RX, and serial mode "UART, fixed baud rate" (the
   board is otherwise in USB Dual Port, where RX bytes go to the PC instead).
 
-Set the channel modes on the Settings tab first. A script can't change them. A Mini 24
+Set the channel modes on the Settings tab first. A script can't change them. To add a button
+or switch, see [wiring inputs](../../docs/wiring-inputs.md): it needs a pull-up resistor. A Mini 24
 works the same. On a Mini 12 the PWM output is channel 8, and it has no channels above 11,
 so `03` doesn't apply there. Each file says what it needs.
 

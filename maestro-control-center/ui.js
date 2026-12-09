@@ -9,12 +9,31 @@ export const esc = (text) => String(text).replace(/[&<>"']/g,
   (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 // A number in upper-case hex, zero-padded: hex(0xdedc) is "DEDC", hex(5, 2) is "05".
-export const hex = (n, digits = 4) => n.toString(16).toUpperCase().padStart(digits, "0");
+export { hex } from "./maestro.js";
 
 // A target or pulse width in quarter-µs, as µs.
 export const us = (q) => (q / 4).toFixed(q % 4 ? 2 : 0) + " µs";
 
-// Append to the log at the bottom of the page.
+// A number box: <input type=number> with the range and step of f ({ lo, hi, step }).
+export const numberBox = (id, f, value, label) =>
+  `<input type="number" id="${id}" min="${f.lo}" max="${f.hi}" step="${f.step}" value="${value}" aria-label="${esc(label)}">`;
+
+// Make a number box accept only what can be stored: an empty or non-number entry goes back to
+// the value it had before; anything else becomes fit(v) (clamped and snapped), logged if that
+// changed it ("what: typed → kept"). Then onSet(n) is called.
+export function wireNumberBox(el, { fit, what, onSet = () => {} }) {
+  let before = el.value;
+  el.onfocus = () => { before = el.value; };
+  el.onchange = () => {
+    const v = el.value === "" ? NaN : +el.value;
+    const n = Number.isFinite(v) ? fit(v) : +before;
+    if (String(n) !== el.value) log(`${what}: ${el.value || "(empty)"} → ${n}`);
+    el.value = before = n;
+    onSet(n);
+  };
+}
+
+// Append to the log on the Status tab.
 export function log(msg) {
   const el = $("log");
   el.textContent += msg + "\n";

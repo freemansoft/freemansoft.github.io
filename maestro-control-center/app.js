@@ -96,7 +96,8 @@ async function save(describe, ch, operation, { keepEdits = true } = {}) {
 
 function setLocked(locked) {
   const controls = PANEL_BOXES.map(id => `#${id} button, #${id} input, #${id} select`).join(", ");
-  document.querySelectorAll(controls).forEach(el => { if (locked) el.disabled = true; });
+  // Unlocking needs nothing here: the redraw after a save draws every control enabled again.
+  if (locked) document.querySelectorAll(controls).forEach(el => { el.disabled = true; });
   $("disconnect").disabled = locked || !session;
 }
 

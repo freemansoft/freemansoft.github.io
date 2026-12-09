@@ -40,11 +40,10 @@ export function miniMaestro({ productId, name, channels, pwmChannel, deviceParam
     vendorInterface: 4,         // class 0xFF, no endpoints (measured on the Mini 18)
     performanceFlags: PERFORMANCE_FLAGS,   // the Micro has none
     deviceParams,
-    // Scripts: memory size and subroutine table position (SDK), for upload; and the language's
-    // limits, kept in script-compiler.js (which enforces them) and repeated here:
-    // stack 126 numbers, call stack 126 calls, subroutines unlimited.
-    script: { mini: true, maxBytes: 8192, subroutineOffsetBlocks: 512,
-      stack: SCRIPT_LIMITS.mini.stack, callStack: SCRIPT_LIMITS.mini.callStack, subroutines: SCRIPT_LIMITS.mini.subroutines },
+    // Scripts: the language's limits, from script-compiler.js (which enforces them): stack 126
+    // numbers, call stack 126 calls, subroutines unlimited; and memory size and subroutine table
+    // position (SDK), for upload.
+    script: { ...SCRIPT_LIMITS.mini, mini: true, maxBytes: 8192, subroutineOffsetBlocks: 512 },
 
     async readModes(get) {
       const bytes = [];

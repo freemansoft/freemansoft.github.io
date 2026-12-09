@@ -7,7 +7,7 @@
 // sequences (read and written by sequence-file.js), and the script's source.
 
 import { channelToSdkUnits, channelFromSdkUnits, spbrgToBps, bpsToSpbrg, isServoMode } from "./maestro.js";
-import { readSequences, sequencesXml } from "./sequence-file.js";
+import { readSequences, sequencesXml, escapeXml, parseXml } from "./sequence-file.js";
 
 // Serial modes in stored order, as the file names them.
 const SERIAL_MODES = ["USB_DUAL_PORT", "USB_CHAINED", "UART_DETECT_BAUD_RATE", "UART_FIXED_BAUD_RATE"];
@@ -30,8 +30,7 @@ const DEFAULTS = {
 // attributes}, channels [{name, mode, homeMode, home, min, max, neutral, range, speed,
 // acceleration}], sequences [{name, frames [{name, duration, targets}]}], script, scriptDone}.
 export function parseSettingsFile(text) {
-  const doc = new DOMParser().parseFromString(text, "application/xml");
-  if (doc.querySelector("parsererror")) throw new Error("this file isn't valid XML");
+  const doc = parseXml(text);
   const root = doc.querySelector("UscSettings");
   if (!root) throw new Error("this isn't a Maestro settings file (no <UscSettings>)");
   const warnings = [];
@@ -127,7 +126,6 @@ export function parseSettingsFile(text) {
 
 // ---- Writing ----
 
-const escapeXml = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const capitalize = (key) => key[0].toUpperCase() + key.slice(1);
 
 // Write settings (as parseSettingsFile returns them) in Control Center's layout.

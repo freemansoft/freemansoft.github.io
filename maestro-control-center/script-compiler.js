@@ -12,10 +12,14 @@
 // rejects it and asks for -1.
 //
 //   compileScript(source, { mini })
-//     -> { mini, bytecode, subroutines, subroutineTable, crc, lines, warnings }
+//     -> { mini, bytecode, subroutines, subroutineTable, crc, lines, warnings, program, labels }
 //   throws ScriptError { message, line, column } (1-based) on the first error.
 //   warnings: [{ message, line, column }] for scripts that compile but can overflow the call
 //   stack (see callDepthWarnings).
+//   subroutines: [{ name, number, address, opcode, index }], index being where the subroutine
+//   starts in program.
+//   program and labels: the instruction list the bytes were made from (see compileScript) and
+//   each label's index in it, for stack-analyzer.js.
 //
 // mini is true for the Mini Maestro 12, 18 and 24, false for the Micro Maestro 6.
 
@@ -75,7 +79,6 @@ export const SCRIPT_LIMITS = {
   micro: { name: "Micro Maestro", stack: 32, callStack: 10, subroutines: 127 },
   mini: { name: "Mini Maestro", stack: 126, callStack: 126, subroutines: Infinity },
 };
-const LIMITS = SCRIPT_LIMITS;
 
 // Call-depth warnings. Every jump and call in the language goes to a fixed address, so the code
 // a subroutine can run is known exactly: follow fall-through, both ways out of each JUMP_Z, and
@@ -86,7 +89,7 @@ const LIMITS = SCRIPT_LIMITS;
 // without returning) has no bound that can be worked out without running the script. Either way
 // it's a warning: Pololu's compiler accepts these scripts.
 function callDepthWarnings(program, labels, subs, limits) {
-  const subIndex = new Map(program.flatMap((p, i) => (p.kind === "sub" ? [[p.name, i]] : [])));
+  const subIndex = new Map([...subs].map(([name, s]) => [name, s.index]));
   const RETURN = OPCODES.RETURN, QUIT = OPCODES.QUIT;
 
   // The calls reachable from the instruction at start: [{ callee, word }].
@@ -216,10 +219,11 @@ function parseNumber(word) {
 }
 
 // Instructions: { kind, word, ... } where kind is
-//   "op" (opcode), "literal" (values), "jump" (opcode, label), "call" (name),
+//   "op" (opcode), "literal" (values, and words: each value's word, as a run of numbers can
+//   span lines), "jump" (opcode, label), "call" (name),
 //   "label" (name), "sub" (name). Labels and subs take no bytes.
 export function compileScript(source, { mini = false } = {}) {
-  const limits = mini ? LIMITS.mini : LIMITS.micro;
+  const limits = mini ? SCRIPT_LIMITS.mini : SCRIPT_LIMITS.micro;
   const words = tokenize(source);
   const program = [];
   const labels = new Map();      // name -> instruction index; user labels get a "USER_" prefix
@@ -248,7 +252,7 @@ export function compileScript(source, { mini = false } = {}) {
       if (subs.has(name.text)) throw error(name, `Subroutine ${name.text} is already defined.`);
       if (subs.size >= limits.subroutines)
         throw error(name, `Too many subroutines: the ${limits.name} allows ${limits.subroutines}.`);
-      subs.set(name.text, { word: name, number: subs.size });
+      subs.set(name.text, { word: name, number: subs.size, index: program.length });
       program.push({ kind: "sub", name: name.text, word: name });
       continue;
     }
@@ -321,8 +325,9 @@ export function compileScript(source, { mini = false } = {}) {
         if (last.values.length >= limits.stack)
           throw error(word, `Too many numbers in a row: the ${limits.name}'s stack holds ${limits.stack}.`);
         last.values.push(value);
+        last.words.push(word);
       } else {
-        program.push({ kind: "literal", values: [value], word });
+        program.push({ kind: "literal", values: [value], word, words: [word] });
       }
       continue;
     }
@@ -358,7 +363,7 @@ export function compileScript(source, { mini = false } = {}) {
   const addresses = [];
   let address = 0;
   for (const inst of program) { addresses.push(address); address += size(inst); }
-  for (const [name, sub] of subs) sub.address = addresses[program.findIndex((p) => p.kind === "sub" && p.name === name)];
+  for (const sub of subs.values()) sub.address = addresses[sub.index];
 
   // Bytes.
   const bytes = [];
@@ -394,7 +399,7 @@ export function compileScript(source, { mini = false } = {}) {
   // Subroutine table: entry n (at 2n) is subroutine n's address, for the first 128. On the
   // board unused entries are 0xFF (erased flash); in the CRC they count as 0.
   const subroutines = [...subs].map(([name, s]) => ({
-    name, number: s.number, address: s.address, opcode: s.number < 128 ? 0x80 + s.number : CALL,
+    name, number: s.number, address: s.address, opcode: s.number < 128 ? 0x80 + s.number : CALL, index: s.index,
   }));
   const subroutineTable = new Uint8Array(256).fill(0xff);
   const crcTable = new Uint8Array(256);
@@ -405,5 +410,5 @@ export function compileScript(source, { mini = false } = {}) {
   }
   const bytecode = Uint8Array.from(bytes);
   const warnings = callDepthWarnings(program, labels, subs, limits);
-  return { mini, bytecode, subroutines, subroutineTable, crc: crc16(bytecode, crc16(crcTable)), lines, warnings };
+  return { mini, bytecode, subroutines, subroutineTable, crc: crc16(bytecode, crc16(crcTable)), lines, warnings, program, labels };
 }

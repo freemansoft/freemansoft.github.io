@@ -98,7 +98,8 @@ function renderPwm(maestro, settings) {
       "<code>pwm</code> (on time, then period, in 1/48 µs; <code>2040 4080 pwm</code> is 50% at 11.8 kHz) and " +
       "set it to run at startup on the Script tab.</p>") +
     table(["On", "Frequency", "Duty", ""], [[
-      `<input type="checkbox" id="pwm-on" aria-label="PWM on"${pwm.on ? " checked" : ""}>`,
+      // Always drawn off: the Maestro can't say whether PWM is on, and a save turns it off.
+      '<input type="checkbox" id="pwm-on" aria-label="PWM on">',
       '<select id="pwm-period" aria-label="PWM frequency">' + PWM_PERIODS.map(p =>
         `<option value="${p}"${p === pwm.period ? " selected" : ""}>${kHz(p)} kHz</option>`).join("") + "</select>",
       `<input type="range" id="pwm-duty" min="0" max="${pwm.period}" step="${pwmOnTimeStep(pwm.period)}" value="${pwm.onTime}" aria-label="PWM on time">`,
@@ -165,16 +166,21 @@ function noticePwmTakeover(maestro, vars) {
   showPwm(ch);
 }
 
+// A servo's slider text: its position, or "off (…)" while its On box is clear.
+const sliderText = (en, sl) => (en.checked ? us(+sl.value) : `off (${us(+sl.value)})`);
+// A target as the slider shows it: inside the channel's limits (kept on the slider).
+const onSlider = (sl, target) => clamp(target, +sl.dataset.lo, +sl.dataset.hi);
+
 // Each control starts from the Maestro's current target, so connecting never moves a servo.
 export function wire({ maestro, settings, vars }) {
   const servos = servoChannels(settings);
   for (const c of servos) {
     const ch = c.ch, [lo, hi] = targetLimits(c);
     const en = $(`en${ch}`), sl = $(`sl${ch}`), val = $(`val${ch}`), nb = $(`center${ch}`);
-    const show = () => { val.textContent = en.checked ? us(+sl.value) : `off (${us(+sl.value)})`; };
+    const show = () => { val.textContent = sliderText(en, sl); };
     sl.dataset.lo = lo; sl.dataset.hi = hi;
     const { target } = vars.channels[ch];
-    if (target) { en.checked = true; sl.value = clamp(target, lo, hi); }
+    if (target) { en.checked = true; sl.value = onSlider(sl, target); }
     sl.disabled = nb.disabled = !en.checked;
     show();
     en.onchange = () => {
@@ -214,10 +220,10 @@ export function update({ maestro, settings, vars }) {
     if (!en || performance.now() - (touched.get(ch) ?? -Infinity) < LEAVE_ALONE_MS) continue;
     const { target } = vars.channels[ch];
     const on = target !== 0;
-    if (on === en.checked && (!on || +sl.value === clamp(target, +sl.dataset.lo, +sl.dataset.hi))) continue;
+    if (on === en.checked && (!on || +sl.value === onSlider(sl, target))) continue;
     en.checked = on;
-    if (on) sl.value = clamp(target, +sl.dataset.lo, +sl.dataset.hi);
+    if (on) sl.value = onSlider(sl, target);
     sl.disabled = $(`center${ch}`).disabled = !on;
-    $(`val${ch}`).textContent = on ? us(+sl.value) : `off (${us(+sl.value)})`;
+    $(`val${ch}`).textContent = sliderText(en, sl);
   }
 }

@@ -5,7 +5,7 @@ import {
   SERVO_FIELDS, HOME_POSITION, MODE_SETTINGS, HOME_OFF, HOME_IGNORE, OUTPUT_HIGH_TARGET,
   isOutputHigh, isServoMode, snapField, encodeServoSettings,
 } from "./maestro.js";
-import { $, esc, table, log, report } from "./ui.js";
+import { $, esc, table, report, numberBox, wireNumberBox } from "./ui.js";
 import { loadExtras } from "./extras.js";
 
 // ---- Home choices ----
@@ -44,9 +44,7 @@ const describeServo = (raw) => {
     SERVO_FIELDS.map(f => `${f.label.toLowerCase()} ${v[f.key]}${f.unit ? " " + f.unit : ""}`).join(", ");
 };
 
-const numberBox = (ch, f, value, label) =>
-  `<input type="number" id="${f.key}${ch}" min="${f.lo}" max="${f.hi}" step="${f.step}" value="${value}" ` +
-  `aria-label="Channel ${ch} ${label}">`;
+const channelBox = (ch, f, value, label) => numberBox(`${f.key}${ch}`, f, value, `Channel ${ch} ${label}`);
 
 export function render({ maestro, settings }) {
   const names = loadExtras(maestro.serialNumber).names ?? [];   // from an imported settings file
@@ -56,8 +54,8 @@ export function render({ maestro, settings }) {
       `<select id="mode${ch}" aria-label="Channel ${ch} mode">` + maestro.model.modes.map(m =>
         `<option${m === c.mode ? " selected" : ""}>${m}</option>`).join("") + "</select>",
       `<select id="hm${ch}" aria-label="Channel ${ch} home">${homeOptionsHtml(c.mode, v.hm)}</select> ` +
-        numberBox(ch, { ...HOME_POSITION, key: "hpos" }, v.hpos, "home position (µs)"),
-      ...SERVO_FIELDS.map(f => numberBox(ch, f, v[f.key], f.label.toLowerCase() + (f.unit ? ` (${f.unit})` : ""))),
+        channelBox(ch, { ...HOME_POSITION, key: "hpos" }, v.hpos, "home position (µs)"),
+      ...SERVO_FIELDS.map(f => channelBox(ch, f, v[f.key], f.label.toLowerCase() + (f.unit ? ` (${f.unit})` : ""))),
       `<button id="save${ch}">Save</button> <button id="factory${ch}">Factory values</button>`];
   });
   return "<h3>Channels (stored settings)</h3>" + $("channel-help").innerHTML +
@@ -68,7 +66,8 @@ export function render({ maestro, settings }) {
 
 const rows = new Map();   // ch → {snapshot(), restore(draft)}
 
-// save(describe, operation): runs a save and redraws the page (app.js).
+// save(describe, ch, operation, { keepEdits }): runs a save and redraws the page, keeping unsaved
+// edits in the other rows (app.js); ch is the row being saved.
 export function wire({ maestro, settings, save }) {
   rows.clear();
   for (const c of settings.channels) {
@@ -102,15 +101,8 @@ export function wire({ maestro, settings, save }) {
 
     // Keep each box inside what the Maestro can store: clamp to its range and snap to the
     // value that would actually be saved. An empty or non-number entry goes back to the old value.
-    for (const [box, f] of [...SERVO_FIELDS.map(f => [boxes[f.key], f]), [hpos, HOME_POSITION]]) {
-      box.onfocus = () => { box.dataset.prev = box.value; };
-      box.onchange = () => {
-        const v = box.value === "" ? NaN : +box.value;
-        const n = Number.isFinite(v) ? snapField(f, v) : +box.dataset.prev;
-        if (String(n) !== box.value) log(`channel ${ch} ${f.label.toLowerCase()}: ${box.value || "(empty)"} → ${n}`);
-        box.value = n;
-      };
-    }
+    for (const [box, f] of [...SERVO_FIELDS.map(f => [boxes[f.key], f]), [hpos, HOME_POSITION]])
+      wireNumberBox(box, { fit: (v) => snapField(f, v), what: `channel ${ch} ${f.label.toLowerCase()}` });
     factory.onclick = () => { setValues(rowValues("Servo", MODE_SETTINGS.Servo)); sync(); };
 
     $(`save${ch}`).onclick = () => {

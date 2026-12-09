@@ -1,7 +1,7 @@
 // The Maestro's identity and its device-wide stored settings (serial, timing), with Save.
 
 import { SERIAL_MODES, USER_GUIDE, isDetectBaud, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
-import { $, esc, hex, table, log, report, help, DETECT_BAUD_WARNING } from "./ui.js";
+import { $, esc, hex, table, report, help, numberBox, wireNumberBox, DETECT_BAUD_WARNING } from "./ui.js";
 
 // A link to a section of Pololu's user's guide, opened in a new tab.
 const guide = (section, title) =>
@@ -26,8 +26,6 @@ const CHECKS = [
   { key: "neverSuspend", label: "Never sleep (ignore USB suspend)" },
 ];
 
-const numberBox = (id, f, value) =>
-  `<input type="number" id="${id}" min="${f.lo}" max="${f.hi}" step="${f.step}" value="${value}" aria-label="${f.label}">`;
 
 // The device settings shown as check boxes: every model's, then the model's own (all 0 or 1).
 const checks = (model) => [...CHECKS, ...model.deviceParams];
@@ -37,9 +35,9 @@ export function render({ maestro, settings }) {
   const rows = [
     ["Serial mode", `<select id="dev-serialMode" aria-label="Serial mode">` +
       SERIAL_MODES.map((m, i) => `<option value="${i}"${i === d.serialMode ? " selected" : ""}>${m}</option>`).join("") + "</select>"],
-    ...FIELDS.map(f => [f.label + (f.unit ? ` (${f.unit})` : ""), numberBox(`dev-${f.key}`, f, f.fromStored(d))]),
+    ...FIELDS.map(f => [f.label + (f.unit ? ` (${f.unit})` : ""), numberBox(`dev-${f.key}`, f, f.fromStored(d), f.label)]),
     ...checks(maestro.model).map(c => [c.label, `<input type="checkbox" id="dev-${c.key}"${d[c.key] ? " checked" : ""} aria-label="${c.label}">`]),
-    ...timing.fields.map(f => [f.label, numberBox(`dev-t-${f.key}`, f, d.timing[f.key])]),
+    ...timing.fields.map(f => [f.label, numberBox(`dev-t-${f.key}`, f, d.timing[f.key], f.label)]),
     ["Period between pulses", `<span id="dev-period"></span>`],
     // SCRIPT_DONE is stored: whether the script runs at startup, not whether it runs now.
     ["Script", `${settings.scriptDone ? "doesn't run" : "runs"} at startup, CRC 0x${hex(settings.scriptCrc)} (Script tab)`],
@@ -94,16 +92,8 @@ export function wire({ maestro, settings, save }) {
   // Clamp and snap each box to a value the Maestro can store, as the channel boxes do.
   const boxes = [...FIELDS.map(f => [$(`dev-${f.key}`), f, f.snap]),
                  ...timing.fields.map(f => [$(`dev-t-${f.key}`), f, Math.round])];
-  for (const [box, f, snap] of boxes) {
-    box.onfocus = () => { box.dataset.prev = box.value; };
-    box.onchange = () => {
-      const v = box.value === "" ? NaN : +box.value;
-      const n = Number.isFinite(v) ? clamp(snap(clamp(v, f.lo, f.hi)), f.lo, f.hi) : +box.dataset.prev;
-      if (String(n) !== box.value) log(`${f.label.toLowerCase()}: ${box.value || "(empty)"} → ${n}`);
-      box.value = n;
-      showPeriod();
-    };
-  }
+  for (const [box, f, snap] of boxes)
+    wireNumberBox(box, { fit: (v) => clamp(snap(clamp(v, f.lo, f.hi)), f.lo, f.hi), what: f.label.toLowerCase(), onSet: showPeriod });
   showPeriod();
   // Warn about detect-baud mode as soon as it's chosen, before it's saved.
   $("dev-serialMode").onchange = () => { $("dev-baud-warning").hidden = !isDetectBaud(+$("dev-serialMode").value); };

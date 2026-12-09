@@ -20,18 +20,21 @@ export function render() {
     '<div id="file-preview"></div>';
 }
 
+// The model's pull-up setting (only the Mini 24 has one), or undefined.
+const pullupSetting = (model) => model.deviceParams.find((p) => p.key === "enablePullups");
+
 // The settings that differ between two files' contents, as [setting, on the Maestro, in the file].
 // Pull-ups are compared only on a model that has them (the Mini 24), a missing value read as off
 // as applying the file does; on other models a file's pull-ups are ignored.
 function differences(a, b, model) {
   const rows = [];
-  const pullups = model.deviceParams.some(p => p.key === "enablePullups");
+  const pullups = pullupSetting(model);
   const device = [
     ["Serial mode", (s) => SERIAL_MODES[s.serialMode]], ["Fixed baud rate", (s) => s.fixedBaudRate],
     ["Serial timeout (10 ms)", (s) => s.serialTimeout], ["Serial CRC", (s) => s.enableCrc],
     ["Never sleep", (s) => s.neverSuspend], ["Serial device number", (s) => s.serialDeviceNumber],
     ["Mini SSC offset", (s) => s.miniSscOffset],
-    ...(pullups ? [["Enable pull-ups", (s) => !!s.enablePullups]] : []),
+    ...(pullups ? [[pullups.label, (s) => !!s.enablePullups]] : []),
     ...Object.keys({ ...a.timing, ...b.timing }).map(k => [k, (s) => s.timing[k]]),
   ];
   for (const [label, get] of device) if (get(a) !== get(b)) rows.push([label, get(a), get(b)]);
@@ -84,7 +87,7 @@ export function wire({ maestro, save }) {
       ignored.push(s.sequences.length
         ? `${s.sequences.length} sequence(s): they replace the ${have} on the Sequences tab.`
         : `The file has no sequences, so applying it removes the ${have} on the Sequences tab.`);
-    if (s.enablePullups !== undefined && !maestro.model.deviceParams.some(p => p.key === "enablePullups"))
+    if (s.enablePullups !== undefined && !pullupSetting(maestro.model))
       ignored.push(`EnablePullups=${s.enablePullups}: only the Mini Maestro 24 has pull-ups.`);
     if (s.script.trim()) ignored.push("A script: it replaces the one on the Script tab, but isn't uploaded; upload it from the Script tab.");
     if (s.scriptDone !== current.scriptDone)

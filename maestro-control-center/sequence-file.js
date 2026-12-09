@@ -20,7 +20,15 @@
 export const MAX_DURATION = 0xffff;
 export const DEFAULT_DURATION = 500;
 
-const escapeXml = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+// Text made safe inside an XML attribute or element. Shared with settings-file.js.
+export const escapeXml = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+
+// An XML file's document; throws if it isn't valid XML. Shared with settings-file.js.
+export function parseXml(text) {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("this file isn't valid XML");
+  return doc;
+}
 
 // ---- Reading ----
 
@@ -57,8 +65,7 @@ export function readSequences(sequencesEl, warnings = []) {
 // Parse a sequences file, or a Control Center settings file for just its sequences.
 // Returns {sequences, warnings, fromSettingsFile}; throws if the file has neither.
 export function parseSequencesFile(text) {
-  const doc = new DOMParser().parseFromString(text, "application/xml");
-  if (doc.querySelector("parsererror")) throw new Error("this file isn't valid XML");
+  const doc = parseXml(text);
   const root = doc.documentElement;
   if (root.tagName !== "MaestroSequences" && root.tagName !== "UscSettings")
     throw new Error("this isn't a Maestro sequences file or Control Center settings file");

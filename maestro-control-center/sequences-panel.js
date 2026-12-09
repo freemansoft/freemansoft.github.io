@@ -7,7 +7,7 @@
 // imported settings file's sequences go, so settings file exports include them.
 
 import { targetLimits, clamp, isOutputHigh, isServoMode } from "./maestro.js";
-import { $, esc, table, log, report, download, help, failed, detectBaudWarning } from "./ui.js";
+import { $, esc, table, log, report, download, help, failed, detectBaudWarning, wireNumberBox } from "./ui.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { SequencePlayer } from "./sequence-player.js";
 import {
@@ -277,8 +277,8 @@ function wireControls() {
       e.target.value = f.name;
       store();
     };
-    wireNumber($(`seq-dur${i}`), f.duration, 0, MAX_DURATION, 1, (v) => { f.duration = v; store(); },
-      `frame ${i + 1} duration`);
+    wireNumberBox($(`seq-dur${i}`), { fit: (v) => Math.round(clamp(v, 0, MAX_DURATION)),
+      what: `frame ${i + 1} duration`, onSet: (v) => { f.duration = v; store(); } });
     for (const c of ctx.settings.channels) {
       const el = $(`seq-t${i}-${c.ch}`);
       if (!el) continue;
@@ -287,8 +287,8 @@ function wireControls() {
         el.onchange = () => { f.targets[c.ch] = el.value === "high" ? hi : lo; store(); };
       } else {
         // µs: 0 is off; anything else is kept inside min and max, in 0.25 µs steps.
-        wireNumber(el, f.targets[c.ch] / 4, 0, hi / 4, 0.25, (v) => { f.targets[c.ch] = Math.round(v * 4); store(); },
-          `frame ${i + 1} channel ${c.ch}`, (v) => v === 0 ? 0 : clamp(Math.round(v * 4), lo, hi) / 4);
+        wireNumberBox(el, { fit: (v) => { v = clamp(v, 0, hi / 4); return v === 0 ? 0 : clamp(Math.round(v * 4), lo, hi) / 4; },
+          what: `frame ${i + 1} channel ${c.ch}`, onSet: (v) => { f.targets[c.ch] = Math.round(v * 4); store(); } });
       }
     }
     $(`seq-go${i}`).onclick = () => sendFrame(f.targets).then(
@@ -308,18 +308,6 @@ function wireControls() {
   if (player.playing)
     $("seq-root").querySelectorAll("button, input, select").forEach(el => { if (el.id !== "seq-stop") el.disabled = true; });
   else $("seq-stop").disabled = true;
-}
-
-// A number box that accepts only what can be stored: an empty or non-number entry goes back to
-// the old value, anything else is clamped and snapped (snap) before set(v) is called.
-function wireNumber(el, value, lo, hi, step, set, what, snap = (v) => Math.round(v / step) * step) {
-  el.onchange = () => {
-    const v = el.value === "" ? NaN : +el.value;
-    const n = Number.isFinite(v) ? snap(clamp(v, lo, hi)) : value;
-    if (String(n) !== el.value) log(`${what}: ${el.value || "(empty)"} → ${n}`);
-    el.value = value = n;
-    set(n);
-  };
 }
 
 // ---- Files ----

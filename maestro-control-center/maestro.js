@@ -9,6 +9,10 @@ import { modelFor, isKnownModel } from "./models/index.js";
 
 export const VENDOR_ID = 0x1ffb;
 
+// A number in hex, upper case, padded to digits (no "0x"): hex(0xdedc) is "DEDC". Here, not in
+// ui.js, so this module stays free of page code; ui.js passes it on.
+export const hex = (n, digits = 4) => n.toString(16).toUpperCase().padStart(digits, "0");
+
 const REQUEST = {
   GET_PARAMETER: 0x81, SET_PARAMETER: 0x82, SET_TARGET: 0x85, SET_PWM: 0x8a, REINITIALIZE: 0x90,
   ERASE_SCRIPT: 0xa0, WRITE_SCRIPT: 0xa1, SET_SCRIPT_DONE: 0xa2, RESTART_SCRIPT_AT_SUBROUTINE: 0xa3,
@@ -91,7 +95,7 @@ const speedToByte = (v) => {
   while (v >= 32 && e < 7) { v >>= 1; e++; }
   return v >= 32 ? 0xff : (v << 3) | e;
 };
-export const byteToSpeed = (b) => (b >> 3) << (b & 7);
+const byteToSpeed = (b) => (b >> 3) << (b & 7);
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -252,26 +256,28 @@ export class Maestro {
     return p;
   }
 
+  // For a Maestro this app doesn't know: every operation that needs the model refuses.
+  #unsupported() { return Promise.reject(new Error(`${this.model.name} isn't supported`)); }
+
   // ---- single transfers (only call these inside #run) ----
 
   async #in(request, length, value = 0, index = 0) {
     const r = await this.#device.controlTransferIn(
       { requestType: "vendor", recipient: "device", request, value, index }, length);
-    if (r.status !== "ok") throw new Error(`request 0x${request.toString(16)}: ${r.status}`);
+    this.#check(r, request);
     return r.data;
   }
 
-  async #out(request, value = 0, index = 0) {
-    const r = await this.#device.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index });
-    if (r.status !== "ok") throw new Error(`request 0x${request.toString(16)}: ${r.status}`);
+  // An out request, with data (WRITE_SCRIPT) or without; with data, all of it must be written.
+  async #out(request, value = 0, index = 0, data = undefined) {
+    const r = await this.#device.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index }, data);
+    this.#check(r, request);
+    if (data && r.bytesWritten !== data.byteLength)
+      throw new Error(`request 0x${hex(request, 2)}: wrote ${r.bytesWritten} of ${data.byteLength} bytes`);
   }
 
-  async #outData(request, value, index, data) {
-    const r = await this.#device.controlTransferOut(
-      { requestType: "vendor", recipient: "device", request, value, index }, data);
-    if (r.status !== "ok") throw new Error(`request 0x${request.toString(16)}: ${r.status}`);
-    if (r.bytesWritten !== data.byteLength)
-      throw new Error(`request 0x${request.toString(16)}: wrote ${r.bytesWritten} of ${data.byteLength} bytes`);
+  #check(result, request) {
+    if (result.status !== "ok") throw new Error(`request 0x${hex(request, 2)}: ${result.status}`);
   }
 
   async #getParameter(id, size = 1) {
@@ -386,7 +392,7 @@ export class Maestro {
   //   channels: each channel's mode and settings block, as stored (see SERVO_FIELDS,
   //   targetLimits and channelToSdkUnits for their units).
   readSettings() {
-    if (!this.known) return Promise.reject(new Error(`${this.model.name} isn't supported`));
+    if (!this.known) return this.#unsupported();
     return this.#run(async () => {
       const p = (id, size) => this.#getParameter(id, size);
       const device = {};
@@ -494,7 +500,7 @@ export class Maestro {
     for (let i = 0; i * SCRIPT_BLOCK < bytes.length; i++) {
       const block = new Uint8Array(SCRIPT_BLOCK).fill(0xff);
       block.set(bytes.slice(i * SCRIPT_BLOCK, (i + 1) * SCRIPT_BLOCK));
-      await this.#outData(REQUEST.WRITE_SCRIPT, 0, first + i, block);
+      await this.#out(REQUEST.WRITE_SCRIPT, 0, first + i, block);
     }
   }
 
@@ -510,7 +516,7 @@ export class Maestro {
   // script at startup (SCRIPT_DONE 0), the new script starts, otherwise it stays stopped.
   // Everything is checked before the old script is erased.
   uploadScript(compiled) {
-    if (!this.known) return Promise.reject(new Error(`${this.model.name} isn't supported`));
+    if (!this.known) return this.#unsupported();
     return this.#run(async () => {
       const limits = this.model.script;
       if (compiled.mini !== limits.mini)
@@ -529,9 +535,9 @@ export class Maestro {
       await this.#setParameter(PARAM.SCRIPT_CRC, 2, compiled.crc);
       await this.#reinitialize();
       const crc = await this.#getParameter(PARAM.SCRIPT_CRC, 2);
-      if (crc !== compiled.crc) throw new Error(`SCRIPT_CRC read back 0x${crc.toString(16)}, expected 0x${compiled.crc.toString(16)}`);
+      if (crc !== compiled.crc) throw new Error(`SCRIPT_CRC read back 0x${hex(crc)}, expected 0x${hex(compiled.crc)}`);
       if (this.settings) this.settings.scriptCrc = crc;
-      this.log(`uploaded a ${compiled.bytecode.length}-byte script, CRC 0x${crc.toString(16).toUpperCase().padStart(4, "0")}`);
+      this.log(`uploaded a ${compiled.bytecode.length}-byte script, CRC 0x${hex(crc)}`);
     });
   }
 

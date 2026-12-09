@@ -22,11 +22,10 @@ export default {
   analogInputs: CHANNELS,      // every Input channel reads an analog voltage
   deviceParams: [],
   vendorInterface: 4,          // class 0xFF, no endpoints (measured; not needed on macOS Chrome)
-  // Scripts: memory size and subroutine table position (SDK), for upload; and the language's
-  // limits, kept in script-compiler.js (which enforces them) and repeated here:
-  // stack 32 numbers, call stack 10 calls, 127 subroutines.
-  script: { mini: false, maxBytes: 1024, subroutineOffsetBlocks: 64,
-    stack: SCRIPT_LIMITS.micro.stack, callStack: SCRIPT_LIMITS.micro.callStack, subroutines: SCRIPT_LIMITS.micro.subroutines },
+  // Scripts: the language's limits, from script-compiler.js (which enforces them): stack 32
+  // numbers, call stack 10 calls, 127 subroutines; and memory size and subroutine table position
+  // (SDK), for upload.
+  script: { ...SCRIPT_LIMITS.micro, mini: false, maxBytes: 1024, subroutineOffsetBlocks: 64 },
 
   // Channel modes are two bit masks: IO clear = Servo; IO set and OUTPUT clear = Input;
   // both set = Output (measured).

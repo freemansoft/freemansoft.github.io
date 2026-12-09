@@ -23,23 +23,23 @@
 <button role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
 </div>
 
-<!-- Each tab's panels are drawn into its .panels box by app.js. -->
+<!-- Each tab's panels are drawn into its out-… box by app.js. -->
 <section role="tabpanel" id="panel-status" aria-labelledby="tab-status" hidden>
-<div class="panels" id="out-status"></div>
+<div id="out-status"></div>
 <h3>Log</h3>
 <pre id="log" role="log"></pre>
 </section>
 
 <section role="tabpanel" id="panel-sequences" aria-labelledby="tab-sequences" hidden>
-<div class="panels" id="out-sequences"></div>
+<div id="out-sequences"></div>
 </section>
 
 <section role="tabpanel" id="panel-script" aria-labelledby="tab-script" hidden>
-<div class="panels" id="out-script"></div>
+<div id="out-script"></div>
 </section>
 
 <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
-<div class="panels" id="out-settings"></div>
+<div id="out-settings"></div>
 </section>
 </main>
 
@@ -53,7 +53,10 @@ want slower pulses; many hobby servos stop responding when pulses come too seldo
 servo worked at 60 ms and not at 80 ms). <b>Input</b> reads the pin's voltage, 0–5 V as 0–1023:
 analog on every channel of the Micro and the Mini 12, and on channels 0–11 of the Mini 18 and 24;
 their channels 12 and up are digital-only and read 0 (low) or 1023 (high). An analog input can
-also be read as digital by comparing it to a threshold. <b>Output</b> drives the pin low or high.
+also be read as digital by comparing it to a threshold. A button or switch on an input needs a
+pull-up resistor to 5 V (only the Mini 24 has them built in, on channels 18–20): see
+<a href="https://www.pololu.com/docs/0J40/7.b" target="_blank" rel="noopener">7.b in Pololu's guide</a>
+or <a href="https://github.com/freemansoft/maestro-webusb-control-center/blob/main/docs/wiring-inputs.md" target="_blank" rel="noopener">wiring inputs</a>. <b>Output</b> drives the pin low or high.
 Servo and Output both drive the pin, so set a channel to them only if nothing else drives that pin
 (a potentiometer's wiper, for example, would be pushed against the Maestro's output).</p>
 <p class="note"><b>PWM</b> (Mini Maestros only): one channel can also send hardware PWM, channel 8
