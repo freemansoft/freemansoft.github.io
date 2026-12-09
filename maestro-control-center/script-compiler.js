@@ -19,18 +19,47 @@
 //
 // mini is true for the Mini Maestro 12, 18 and 24, false for the Micro Maestro 6.
 
-// Opcodes, from the Opcode enum in Pololu's Bytecode.dll.
+// Opcodes, from the Opcode enum in Pololu's Bytecode.dll, and checked against Pololu's
+// Opcode.cs (the enum's source): the commands are numbered in the order the enum lists them,
+// from 0, and the groups below are Opcode.cs's. Opcodes 0x80–0xFF call the first 128
+// subroutines (see the subroutine table below).
 export const OPCODES = {
-  QUIT: 0x00, LITERAL: 0x01, LITERAL8: 0x02, LITERAL_N: 0x03, LITERAL8_N: 0x04, RETURN: 0x05,
-  JUMP: 0x06, JUMP_Z: 0x07, DELAY: 0x08, GET_MS: 0x09, DEPTH: 0x0a, DROP: 0x0b, DUP: 0x0c,
-  OVER: 0x0d, PICK: 0x0e, SWAP: 0x0f, ROT: 0x10, ROLL: 0x11, BITWISE_NOT: 0x12,
-  BITWISE_AND: 0x13, BITWISE_OR: 0x14, BITWISE_XOR: 0x15, SHIFT_RIGHT: 0x16, SHIFT_LEFT: 0x17,
-  LOGICAL_NOT: 0x18, LOGICAL_AND: 0x19, LOGICAL_OR: 0x1a, NEGATE: 0x1b, PLUS: 0x1c, MINUS: 0x1d,
-  TIMES: 0x1e, DIVIDE: 0x1f, MOD: 0x20, POSITIVE: 0x21, NEGATIVE: 0x22, NONZERO: 0x23,
-  EQUALS: 0x24, NOT_EQUALS: 0x25, MIN: 0x26, MAX: 0x27, LESS_THAN: 0x28, GREATER_THAN: 0x29,
+  QUIT: 0x00,
+  // Literals: LITERAL and LITERAL8 push the next 2 or 1 bytes of bytecode. LITERAL_N and
+  // LITERAL8_N take a byte count, then push that many bytes as 16-bit or 8-bit values (so
+  // LITERAL_N's count is even).
+  LITERAL: 0x01, LITERAL8: 0x02, LITERAL_N: 0x03, LITERAL8_N: 0x04,
+  // Control: JUMP takes a 2-byte address from the bytecode; JUMP_Z pops a value and jumps
+  // only if it is 0.
+  RETURN: 0x05, JUMP: 0x06, JUMP_Z: 0x07,
+  // Timing
+  DELAY: 0x08, GET_MS: 0x09,
+  // Stack
+  DEPTH: 0x0a, DROP: 0x0b, DUP: 0x0c, OVER: 0x0d, PICK: 0x0e, SWAP: 0x0f, ROT: 0x10, ROLL: 0x11,
+  // Bitwise
+  BITWISE_NOT: 0x12, BITWISE_AND: 0x13, BITWISE_OR: 0x14, BITWISE_XOR: 0x15,
+  SHIFT_RIGHT: 0x16, SHIFT_LEFT: 0x17,
+  // Boolean logic
+  LOGICAL_NOT: 0x18, LOGICAL_AND: 0x19, LOGICAL_OR: 0x1a,
+  // Math, one argument
+  NEGATE: 0x1b,
+  // Math, two arguments
+  PLUS: 0x1c, MINUS: 0x1d, TIMES: 0x1e, DIVIDE: 0x1f, MOD: 0x20,
+  // Mathematical logic
+  POSITIVE: 0x21, NEGATIVE: 0x22, NONZERO: 0x23, EQUALS: 0x24, NOT_EQUALS: 0x25,
+  MIN: 0x26, MAX: 0x27, LESS_THAN: 0x28, GREATER_THAN: 0x29,
+  // Servo settings
   SERVO: 0x2a, SERVO_8BIT: 0x2b, SPEED: 0x2c, ACCELERATION: 0x2d, GET_POSITION: 0x2e,
-  GET_MOVING_STATE: 0x2f, LED_ON: 0x30, LED_OFF: 0x31, PWM: 0x32, PEEK: 0x33, POKE: 0x34,
-  SERIAL_SEND_BYTE: 0x35, CALL: 0x36,
+  GET_MOVING_STATE: 0x2f, LED_ON: 0x30, LED_OFF: 0x31,
+  // The rest are not available on the Micro Maestro.
+  PWM: 0x32,
+  // Higher-level language support
+  PEEK: 0x33, POKE: 0x34,
+  // Serial
+  SERIAL_SEND_BYTE: 0x35,
+  // More than 128 subroutines: like JUMP, but first pushes the program counter onto the call
+  // stack.
+  CALL: 0x36,
 };
 const { LITERAL, LITERAL8, LITERAL_N, LITERAL8_N, JUMP, JUMP_Z, CALL } = OPCODES;
 // Opcodes the compiler emits but a script can't name, and commands only the Minis have.

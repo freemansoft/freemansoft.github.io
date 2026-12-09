@@ -1,0 +1,15 @@
+# Mini Maestro 18 and 24: channels 12 and up have digital-only inputs, which read 0 or
+# 1023 and nothing between. Needs a wire from channel 14 (Output) to channel 15 (Input),
+# and the LED on channel 12 (Output). Switches 14 every second and lights the LED on 12
+# whenever 15 reads high, so the LED blinks only if the wire works.
+begin
+  8000 14 servo  copy_input  1000 delay    # 14 high (6000 or more is high)
+  0 14 servo     copy_input  1000 delay    # 14 low
+repeat
+
+# Lights the LED on 12 if 15 reads high: target 8000 for high, 0 for low.
+sub copy_input
+  50 delay                                 # let the output change first
+  15 get_position 512 greater_than
+  8000 times 12 servo
+  return

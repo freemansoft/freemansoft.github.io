@@ -50,6 +50,31 @@ export function render({ maestro, settings }) {
     "<b>Apply</b> button here (SET_PARAMETER 0x82, then REINITIALIZE 0x90). The Status and Sequences tabs " +
     "only send live commands: targets (SET_TARGET 0x85), always inside each channel's stored min and max, " +
     "and on a Mini Maestro, the PWM output (SET_PWM 0x8A). They never change stored settings.</p>" +
+    '<p class="note"><b>Serial mode</b> says where the Maestro takes serial commands from, and what its ' +
+    "TX and RX pins do. Over USB the Maestro shows up as two virtual serial ports, the <i>Command Port</i> " +
+    "and the <i>TTL Port</i>. This page uses neither: it talks to the Maestro over native USB, which " +
+    "works in every mode.</p><ul class=\"note\">" +
+    "<li><b>USB Dual Port</b>: commands come from a program on the computer through the Command Port. The " +
+    "TTL Port is a separate USB-to-serial adapter: bytes the computer sends it go out of TX, and bytes " +
+    "arriving on RX go to the computer, not read as commands. The computer's program sets that port's " +
+    "baud rate.</li>" +
+    "<li><b>USB Chained</b>: the Command Port both sends commands to this Maestro and sends the same " +
+    "bytes out of TX, so one serial line can carry them on to more Maestros or other devices. Bytes " +
+    "arriving on RX go to the computer, not read as commands. The baud rate is the one the program opens " +
+    "the Command Port with.</li>" +
+    "<li><b>UART, detect baud rate</b>: commands come in on RX from a microcontroller or another Maestro " +
+    "(and still through the Command Port), and replies go out of TX. The Maestro learns the baud rate from " +
+    "the first byte, which must be 0xAA. Until that byte arrives it sends no servo pulses. This is the " +
+    "factory setting.</li>" +
+    "<li><b>UART, fixed baud rate</b>: the same, at the <b>Fixed baud rate</b> below, with no 0xAA " +
+    "needed first. Used for one Maestro talking to another, or to itself with TX wired to RX " +
+    "(<code>samples/mini/07-serial-loopback.txt</code>).</li></ul>" +
+    '<p class="note"><b>Serial device number</b> (0–127, factory value 12) is this Maestro\'s address in ' +
+    "Pololu's serial protocol, whose commands start 0xAA, then the device number. With several Maestros " +
+    "on one serial line, give each a different number, and each acts only on commands carrying its own. " +
+    "Pololu's compact protocol has no address, so every Maestro on the line acts on its commands. " +
+    "<b>Mini SSC offset</b> does the same job for the Mini SSC protocol: this Maestro answers to Mini SSC " +
+    "servo numbers from the offset to the offset plus its channel count, less 1.</p>" +
     `<p class="note">The device settings are explained in Pololu's Maestro user's guide: serial mode, baud rate and timeout in ${guide("5.a", "Serial Settings")}; device number and Mini SSC offset in ${guide("5.c", "Command Protocols")}; CRC in ${guide("5.d", "Cyclic Redundancy Check")}.</p>`) +
     `<h2>${esc(maestro.model.name)}</h2><p>Serial number <b>${esc(maestro.serialNumber)}</b>, ` +
     `firmware ${esc(maestro.firmware)}, INITIALIZED = ${maestro.initialized}</p>` +

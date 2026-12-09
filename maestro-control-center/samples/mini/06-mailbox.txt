@@ -1,0 +1,23 @@
+# Mini Maestro 18 and 24: a mailbox. Channel 2 has nothing plugged into it; it only holds a
+# number, its target. Whatever sets that target (you, with channel 2's slider on the Status
+# tab, or a PC or another Maestro over USB or serial) leaves a number in the mailbox, and
+# this script reads it with GET_POSITION and makes it the brightness of the LED on 12.
+# Slide channel 2 left and the LED dims; slide it right and it brightens.
+# Needs: channel 2 Servo, speed and acceleration 0 (the factory settings), nothing plugged
+# in; the LED on channel 12 (Output).
+#
+# How the LED on channel 12 is reached: nothing below says 12. PWM has no channel argument:
+# the Mini has one PWM output, on a fixed pin, channel 12 on the Mini 18 and 24 (channel 8
+# on a Mini 12; move the LED there, and the script is the same). Channel 12 must be an
+# Output for that pin to carry it. PWM takes two numbers from the stack: first the on time,
+# then the period, both in 1/48 us. Here the on time is whatever the lines before it left
+# on the stack (the mailbox's number, made into 0-4032), and the period is the 4080 pushed
+# just before PWM.
+begin
+  2 get_position       # stack: the mailbox's number, 3968-8000 across the slider (0 if off)
+  3968 minus 0 max     # stack: 0 at the slider's left end, 4032 at its right
+  4080 min             # stack: the on time, never more than the period
+  4080 pwm             # stack: on time, 4080 -> PWM takes both: the LED on 12 is on for
+                       # on time / 4080 of each 85 us period
+  20 delay             # look in the mailbox again 50 times a second
+repeat

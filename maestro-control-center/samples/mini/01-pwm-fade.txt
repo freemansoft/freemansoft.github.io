@@ -1,0 +1,17 @@
+# Mini Maestro 18 and 24: fades the LED on channel 12 up and down with the PWM output.
+# Channel 12 must be an Output (Settings tab). On a Mini 12 the PWM output is channel 8:
+# put the LED there and make 8 an Output; the script is the same, since PWM has no channel.
+# PWM takes the on time, then the period, both in 1/48 us. A period of 4080 is 85 us
+# (11.8 kHz); the on time goes from 0 (off) to 4080 (fully on) in steps of 80.
+begin
+  0                                  # on time
+  begin dup 4080 less_than while     # up
+    dup 4080 pwm  20 delay
+    80 plus
+  repeat
+  begin dup 0 greater_than while     # and down
+    80 minus
+    dup 4080 pwm  20 delay
+  repeat
+  drop
+repeat

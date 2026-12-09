@@ -33,8 +33,8 @@ export const COMMANDS = [
   c("Stack", "SWAP", ["a", "b"], ["b", "a"], "Swaps the top two numbers."),
   c("Stack", "ROT", ["a", "b", "c"], ["b", "c", "a"], "Moves the third number to the top."),
   c("Stack", "ROLL", ["…", "n"], ["…"], "Moves the number n places below the top (after n is taken) to the top, shifting the ones above it down. 2 ROLL is ROT."),
-  c("Stack", "PEEK", ["n"], ["copy"], "Copies the nth number counted from the bottom of the stack."),
-  c("Stack", "POKE", ["value", "n"], ["…"], "Stores value at the nth place counted from the bottom of the stack. Pololu's table gives its stack effect as −2, +1."),
+  c("Stack", "PEEK", ["n"], ["copy"], "Copies the nth number counted from the bottom of the stack (0 is the bottom) to the top."),
+  c("Stack", "POKE", ["value", "n"], [], "Takes n, then value, and puts value at the nth place counted from the bottom of the stack (0 is the bottom), replacing what was there. Pololu's table gives −2, +1, but nothing goes back on top: on the Mini 18, `5 7 0 poke` leaves just 7."),
 
   unary("BITWISE_NOT", "Inverts every bit."),
   unary("LOGICAL_NOT", "1 if x is 0, otherwise 0."),

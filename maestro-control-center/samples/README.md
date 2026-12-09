@@ -3,8 +3,12 @@
 Maestro scripts for trying the Script tab: open one with **Open file…** (or drop it on the
 editor), then upload it with the upload button and start it with ▶. They're written for the Micro Maestro 6 test board in
 the main README: servos on channels 0 and 1, a potentiometer on channel 4 (Input), and a
-wire from channel 5 (Output) to channel 3 (Input). `09-mini-serial-output.txt` is for a
-Mini Maestro (12, 18 or 24) instead. Each file says what it needs.
+wire from channel 5 (Output) to channel 3 (Input). Each file says what it needs. They use
+only commands every Maestro has, so they run on a Mini too, with the channels changed to
+match its wiring.
+
+Scripts for the Mini Maestros (12, 18 and 24) are in [mini/](mini/README.md): PWM, PEEK and
+POKE, SERIAL_SEND_BYTE, and the digital-only inputs.
 
 Pololu's compiler gives the same bytes for every one of them (they're in
 `tools/bytecode-reference/golden.json`), and `tests/samples.test.mjs` checks the sizes below.
@@ -26,7 +30,6 @@ Pololu's compiler gives the same bytes for every one of them (they're in
 | `06-start-at-subroutine.txt` | 83 bytes | Subroutines to start with ▶ and "Start from", two of them with a number. |
 | `07-call-depth-warning.txt` | 25 bytes | Recursion: compiles, with a call-stack warning. |
 | `08-compile-error.txt` | error | A deliberate mistake, to see how errors are shown (line 5). |
-| `09-mini-serial-output.txt` | 28 bytes | Mini Maestro only (SERIAL_SEND_BYTE); an error on the Micro. |
 
 The `02` files are one program made smaller step by step, after the same idea in section 6.c
 of Pololu's user's guide: 58, 31, 29, 26 bytes. The Micro Maestro holds 1024.

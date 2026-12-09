@@ -1,0 +1,37 @@
+# Mini Maestro 12, 18 and 24: the Maestro talks to itself over serial. The script sends
+# "set channel 2's target" out of TX with SERIAL_SEND_BYTE; a wire takes it back into RX,
+# where the Maestro's command handler sets channel 2's target (06's mailbox). The script
+# then reads channel 2 and makes it the LED's brightness, so the LED fades up and down
+# only if the bytes made the round trip. The script never sets channel 2 itself.
+# The red LED lights whenever what came back isn't what was sent.
+# Needs: a wire from TX to RX; serial mode "UART, fixed baud rate" (Settings tab; any baud,
+# since the board talks to itself); channel 2 Servo, speed and acceleration 0, nothing
+# plugged in; the LED on channel 12 (Output). On a Mini 12 the PWM output is channel 8.
+begin
+  3968                                   # the number to send: 3968-8000, channel 2's range
+  begin dup 8000 less_than while         # up
+    dup 2 send_target  20 delay  show
+    64 plus
+  repeat
+  begin dup 3968 greater_than while      # and down
+    64 minus
+    dup 2 send_target  20 delay  show
+  repeat
+  drop
+repeat
+
+# Takes value, channel. Sends Pololu's compact "set target" command: 0x84, the channel,
+# then the value's low 7 bits and its high 7 bits.
+sub send_target
+  0x84 serial_send_byte
+  serial_send_byte                       # the channel
+  dup 127 bitwise_and serial_send_byte   # low 7 bits
+  7 shift_right serial_send_byte         # high 7 bits
+  return
+
+# Takes the number sent and keeps it. Reads channel 2: what came back over RX.
+sub show
+  2 get_position
+  dup 3968 minus 0 max 4080 min 4080 pwm # the LED's brightness, as in 06
+  over not_equals if led_on else led_off endif
+  return

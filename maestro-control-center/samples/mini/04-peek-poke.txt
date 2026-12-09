@@ -1,0 +1,12 @@
+# Mini Maestro 12, 18 and 24: PEEK and POKE treat places at the bottom of the stack as
+# variables. Place 0 counts the loops; the red LED is on for every fourth one.
+# Watch the stack on the Script tab: between loops it holds only the counter. POKE takes
+# the value, then the place on top, and puts nothing back (Pololu's table says -2, +1, but
+# on the Mini 18 the stack stays at one number).
+0                              # place 0: the counter
+begin
+  0 peek 1 plus 0 poke         # counter = counter + 1
+  0 peek 3 bitwise_and 0 equals
+  if led_on else led_off endif
+  250 delay
+repeat
