@@ -1,7 +1,8 @@
 // The Sequences tab: Control Center-style sequences, edited here and played from this page.
 // A frame holds one target per channel and a duration; playing sends each frame's targets,
-// then waits its duration. The Maestro can't play a sequence by itself (that needs it turned
-// into a script, which this app can't do yet), so playback stops with this page.
+// then waits its duration, so playback stops with this page. To run on the Maestro by itself, a
+// sequence is copied to the Script tab as a script (sequence-script.js), looped or as
+// subroutines, as Control Center's Copy Sequence to Script buttons do.
 //
 // Sequences are kept in this browser per Maestro serial number (extras.js), the same place an
 // imported settings file's sequences go, so settings file exports include them.
@@ -10,6 +11,8 @@ import { targetLimits, clamp, isOutputHigh, isServoMode } from "./maestro.js";
 import { $, esc, table, log, report, download, help, failed, detectBaudWarning, wireNumberBox } from "./ui.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { SequencePlayer } from "./sequence-player.js";
+import { loopedScript, sequenceSubroutines, sentTarget } from "./sequence-script.js";
+import { editorScript, putScript } from "./scripts-panel.js";
 import {
   parseSequencesFile, serializeSequencesFile, fitToChannels, uniqueName, MAX_DURATION, DEFAULT_DURATION,
 } from "./sequence-file.js";
@@ -32,20 +35,12 @@ const current = () => sequences[selected];
 
 // ---- Sending targets ----
 
-// A channel's target as it will be sent: Input channels are skipped (null), 0 stays off, and
-// anything else is kept inside the channel's stored min and max, as the sliders are.
-function targetToSend(ch, target) {
-  const c = ctx.settings.channels[ch];
-  if (c.mode === "Input") return null;
-  if (target === 0) return 0;
-  const [lo, hi] = targetLimits(c);
-  return clamp(target, lo, hi);
-}
-
+// Each channel's target as sentTarget gives it (Input channels skipped, 0 off, others held to the
+// channel's min and max), the same as a script made from the sequence sends.
 function sendFrame(targets) {
   const sends = [];
   targets.forEach((t, ch) => {
-    const q = targetToSend(ch, t);
+    const q = sentTarget(ctx.settings.channels[ch], t);
     if (q !== null) sends.push(ctx.maestro.setTargetSoon(ch, q));
   });
   return Promise.all(sends);
@@ -114,8 +109,8 @@ export function render({ settings }) {
     '<div class="callout"><b>Sequences play from this computer, not on the Maestro.</b> As in Pololu\'s ' +
     "Control Center, this page sends each frame's targets over USB and times the frames itself. " +
     "Playback stops if you close or reload this page, disconnect, unplug the Maestro or the computer " +
-    "sleeps, and the Maestro won't play a sequence when it starts up. Running a sequence on the " +
-    "Maestro by itself needs it turned into a script, which this page can't do yet.</div></details>" +
+    "sleeps, and the Maestro won't play a sequence when it starts up. To run a sequence on the Maestro " +
+    "by itself, copy it to a script (below) and upload that.</div></details>" +
     help("How to make a sequence",
       '<p class="note">Set the servos and outputs with the sliders and buttons on the <b>Status</b> tab, then ' +
       "click <b>Add current as frame</b>: it adds the Maestro's current targets as a new frame at the end. " +
@@ -126,6 +121,13 @@ export function render({ settings }) {
       '<p class="note"><b>Go</b> sends one frame now; <b>Use current</b> replaces a frame\'s targets with the ' +
       "Maestro's current ones; the arrows reorder frames. <b>Play</b> sends each frame in turn, once or in a " +
       "loop, and <b>Stop</b> leaves each channel at its last target.</p>" +
+      '<p class="note"><b>Copy sequence to script</b> replaces the Script tab\'s script with one that plays ' +
+      "this sequence over and over: upload it there, and tick <b>Run the script when the Maestro starts up</b> " +
+      "to play it without a computer. <b>Copy all sequences to script</b> adds one subroutine per sequence, " +
+      "each playing it once, to the end of the Script tab's script, for the script's own code to call, for " +
+      "example when a button on an input is pressed (<code>0 get_position 500 less_than if Wave endif</code>), " +
+      "or to start with <b>Start from</b>. A script sends what playing here sends; speed and acceleration " +
+      "come from the channel settings.</p>" +
       '<p class="note">Sequences are kept in this browser for this Maestro. <b>Save sequences to file</b> and ' +
       "<b>Load sequences from file</b> move them between browsers and computers; loading also takes the " +
       "sequences from a Control Center settings file, and settings file exports include them.</p>") +
@@ -189,6 +191,12 @@ function draw() {
     '<label class="file-pick">Load sequences from file <input type="file" id="seq-load-file" ' +
     'accept=".xml,.txt,text/xml,text/plain"></label></div><div id="seq-load-choice"></div>';
 
+  // To the Script tab, as Control Center's Copy Sequence to Script and Copy all Sequences to Script.
+  html += '<div class="seq-bar"><button id="seq-to-script" class="slim" title="Replace the Script tab\'s script with one ' +
+    `that plays this sequence over and over"${seq?.frames.length ? "" : " disabled"}>Copy sequence to script</button> ` +
+    '<button id="seq-all-to-script" class="slim" title="Add a subroutine for each sequence, playing it once, to the end ' +
+    `of the Script tab's script"${sequences.length ? "" : " disabled"}>Copy all sequences to script</button></div>`;
+
   if (seq) {
     html += '<div class="seq-bar seq-player"><button id="seq-play" class="slim">Play</button> ' +
       `<label><input type="checkbox" id="seq-loop"${loop ? " checked" : ""}> Loop</label> ` +
@@ -228,6 +236,7 @@ function wireControls() {
     changed();
   };
   wireLoadAndSave();
+  wireCopyToScript();
   if (!seq) return;
 
   $("seq-select").onchange = (e) => { selected = +e.target.value; draw(); };
@@ -308,6 +317,28 @@ function wireControls() {
   if (player.playing)
     $("seq-root").querySelectorAll("button, input, select").forEach(el => { if (el.id !== "seq-stop") el.disabled = true; });
   else $("seq-stop").disabled = true;
+}
+
+// ---- To the Script tab ----
+
+function wireCopyToScript() {
+  const toScript = () => $("tab-script")?.click();
+  $("seq-to-script").onclick = () => {
+    const seq = current();
+    let text;
+    try { text = loopedScript(seq, ctx.settings.channels); } catch (e) { return report(`Can't copy: ${e.message}.`, { error: true }); }
+    if (!putScript(text)) return report("Not copied: the Script tab's script was kept.");
+    toScript();
+    report(`Copied "${seq.name}" to the Script tab as a script that plays it over and over. Upload it there, and tick ` +
+      "\"Run the script when the Maestro starts up\" to play it without a computer.", { ok: true });
+  };
+  $("seq-all-to-script").onclick = () => {
+    const { text, names } = sequenceSubroutines(sequences, ctx.settings.channels, editorScript());
+    putScript(text, { append: true });
+    toScript();
+    report(`Added ${names.length} subroutine(s) to the end of the Script tab's script, each playing one sequence once: ` +
+      `${names.join(", ")}. Call them from the script's own code, or start one with Start from.`, { ok: true });
+  };
 }
 
 // ---- Files ----

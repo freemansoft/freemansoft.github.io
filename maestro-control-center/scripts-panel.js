@@ -187,10 +187,8 @@ export function wire(c) {
     box.oninput();
     report(`opened ${result.name} (${result.text.length} characters)`, { ok: true });
   };
-  const okToReplace = () => !hasUnsavedChanges(box.value) ||
-    confirm(`Replace the script in the editor? ${fileName() ? `Changes to ${fileName()} haven't` : "It hasn't"} been saved to a file.`);
   $("script-open").onclick = async () => {
-    if (!okToReplace()) return;
+    if (!okToReplace(box)) return;
     try { load(await openFile()); } catch (e) { failed("opening")(e); }
   };
   const saveTo = (saveAs) => async () => {
@@ -214,7 +212,7 @@ export function wire(c) {
     box.classList.remove("drop");
     const pending = openDropped(e.dataTransfer);                  // read before the drop's data goes away
     pending.catch(() => {});                                      // a failed read is reported below, or ignored if cancelled
-    if (!okToReplace()) return;
+    if (!okToReplace(box)) return;
     try { load(await pending); } catch (err) { failed("opening")(err); }
   };
   showFile();
@@ -284,6 +282,27 @@ export function wire(c) {
   };
 
   recompile();
+}
+
+// Whether the editor's script may be replaced: yes if it's saved in a file, otherwise ask.
+const okToReplace = (box) => !hasUnsavedChanges(box.value) ||
+  confirm(`Replace the script in the editor? ${fileName() ? `Changes to ${fileName()} haven't` : "It hasn't"} been saved to a file.`);
+
+// The editor's script, for the Sequences tab's Copy all sequences to script.
+export const editorScript = () => $("script-source")?.value ?? "";
+
+// Put a script in the editor from the Sequences tab: replacing the one there (asking first if
+// it has changes that aren't in a file), or added to its end. Returns whether it did.
+export function putScript(text, { append = false } = {}) {
+  const box = $("script-source");
+  if (!box) return false;
+  if (!append) {
+    if (!okToReplace(box)) return false;
+    forgetFile();                                       // the new script isn't the open file's
+  }
+  box.value = append && box.value.trim() ? `${box.value.trimEnd()}\n\n${text}` : text;
+  box.oninput();
+  return true;
 }
 
 // "2: target, channel" for a command's arguments or results, in stack order. "…" stands for

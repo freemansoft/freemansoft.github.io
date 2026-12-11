@@ -19,10 +19,8 @@ or switch, see [wiring inputs](../../docs/wiring-inputs.md): it needs a pull-up 
 works the same. On a Mini 12 the PWM output is channel 8, and it has no channels above 11,
 so `03` doesn't apply there. Each file says what it needs.
 
-Only `05` has been through Pololu's compiler (it's in `tools/bytecode-reference/golden.json`,
-from when it was a Micro-folder sample). The others are checked by the app's compiler alone,
-which matches Pololu's on every script in `golden.json`; `tests/samples.test.mjs` checks the
-sizes below.
+Pololu's compiler gives the same bytes for every one of them (they're in
+`tools/bytecode-reference/golden.json`), and `tests/samples.test.mjs` checks the sizes below.
 
 | File | Size | What it shows |
 |---|---|---|

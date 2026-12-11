@@ -203,6 +203,16 @@ function tokenize(source) {
 const DECIMAL = /^-?[0-9]+$/, DECIMAL_LIKE = /^-?[0-9.]+$/, HEX = /^0X[0-9A-F]+$/;
 const looksLikeNumber = (text) => DECIMAL_LIKE.test(text) || HEX.test(text);
 
+// Why a word can't name a subroutine, or null if it can: keywords, commands and anything that
+// looks like a number are refused. Case doesn't matter. Shared with sequence-script.js.
+export function subroutineNameProblem(word) {
+  const text = word.toUpperCase();
+  if (KEYWORDS.includes(text)) return "it's a keyword";
+  if (text in OPCODES) return "it's a command";
+  if (looksLikeNumber(text)) return "it looks like a number";
+  return null;
+}
+
 // A number word's value, or a ScriptError.
 function parseNumber(word) {
   const fail = (message) => { throw new ScriptError(message, word.line, word.column); };
@@ -246,9 +256,8 @@ export function compileScript(source, { mini = false } = {}) {
       const name = words[++i];
       if (!name) break;                                  // Pololu ignores a trailing GOTO or SUB
       if (text === "GOTO") { addJump(JUMP, "USER_" + name.text, name); continue; }
-      if (KEYWORDS.includes(name.text)) throw error(name, `${name.text} can't be a subroutine name: it's a keyword.`);
-      if (name.text in OPCODES) throw error(name, `${name.text} can't be a subroutine name: it's a command.`);
-      if (looksLikeNumber(name.text)) throw error(name, `${name.text} can't be a subroutine name: it looks like a number.`);
+      const problem = subroutineNameProblem(name.text);
+      if (problem) throw error(name, `${name.text} can't be a subroutine name: ${problem}.`);
       if (subs.has(name.text)) throw error(name, `Subroutine ${name.text} is already defined.`);
       if (subs.size >= limits.subroutines)
         throw error(name, `Too many subroutines: the ${limits.name} allows ${limits.subroutines}.`);

@@ -1,0 +1,27 @@
+# The red LED, switched from the computer: Pololu's protocol has no USB command for the
+# LEDs, but a script can switch the red one, and the computer can start a script's
+# subroutine. Upload this, then on the Script tab choose "Start from: red_on" (or red_off,
+# or blink) and press Start. Each one sets the LED and stops; the LED stays as it was set.
+# Runs on any Maestro, Micro or Mini, with nothing wired. The red LED is also the error
+# light: while an error bit is set, red_off can't turn it off.
+# The script itself does nothing: it quits straight away.
+quit
+
+# 0: the red LED on.
+sub red_on
+  led_on
+  quit
+
+# 1: the red LED off.
+sub red_off
+  led_off
+  quit
+
+# 2: blink it the number of times on the stack ("with 3 on the stack"), then leave it off.
+sub blink
+  begin dup while
+    led_on 200 delay led_off 200 delay
+    1 minus
+  repeat
+  drop
+  quit

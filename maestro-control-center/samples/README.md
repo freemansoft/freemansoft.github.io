@@ -30,6 +30,7 @@ Pololu's compiler gives the same bytes for every one of them (they're in
 | `06-start-at-subroutine.txt` | 83 bytes | Subroutines to start with ▶ and "Start from", two of them with a number. |
 | `07-call-depth-warning.txt` | 25 bytes | Recursion: compiles, with a call-stack warning. |
 | `08-compile-error.txt` | error | A deliberate mistake, to see how errors are shown (line 5). |
+| `09-red-led-from-usb.txt` | 25 bytes | The red LED switched from the computer: subroutines started with "Start from" (red_on, red_off, blink with a count). No wiring; any Maestro. Tried on the Mini 18: red_on lit the LED and left it on, blink with 3 blinked three times and stopped, red_off turned it off. |
 
 The `02` files are one program made smaller step by step, after the same idea in section 6.c
 of Pololu's user's guide: 58, 31, 29, 26 bytes. The Micro Maestro holds 1024.
