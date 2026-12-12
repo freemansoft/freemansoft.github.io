@@ -17,6 +17,8 @@
 // would replace the Maestro's settings. Loading also accepts a whole settings file and takes
 // only its sequences.
 
+import { targetLimits, clamp, isServoMode } from "./maestro-settings.js";
+
 export const MAX_DURATION = 0xffff;
 export const DEFAULT_DURATION = 500;
 
@@ -177,6 +179,28 @@ export function fitToChannels(sequences, channels, notes = []) {
       f.targets = Array.from({ length: channels }, (_, ch) => f.targets[ch] ?? 0);
   }
   return sequences;
+}
+
+// A servo target kept inside the channel's stored min and max: below min becomes min, above
+// max becomes max. 0 is left alone: it means off. Other modes are left alone.
+export function limitServo(c, target) {
+  if (!isServoMode(c.mode) || target === 0) return target;
+  const [lo, hi] = targetLimits(c);
+  return clamp(target, lo, hi);
+}
+
+// Apply limitServo to every frame of these sequences, for the Maestro's channels (stored
+// settings), adding a note for each value changed. Frames can be outside the limits when they
+// come from a file, or were saved before a servo's min or max was changed.
+export function fitToLimits(sequences, channels, notes = []) {
+  for (const s of sequences) for (const f of s.frames) for (const c of channels) {
+    const t = f.targets[c.ch], v = limitServo(c, t);
+    if (v === t) continue;
+    notes.push(`"${s.name}", ${f.name}, channel ${c.ch}: ${t / 4} µs is ${v > t ? "below the min" : "above the max"}, ` +
+      `so it is now ${v / 4} µs.`);
+    f.targets[c.ch] = v;
+  }
+  return notes;
 }
 
 // name, or name (2), (3)… if another sequence already has it.

@@ -1,5 +1,5 @@
 # Mini Maestro 18 and 24: a mailbox. Channel 2 has nothing plugged into it; it only holds a
-# number, its target. Whatever sets that target (you, with channel 2's slider on the Status
+# number, its target. Whatever sets that target (you, with channel 2's slider on the Control
 # tab, or a PC or another Maestro over USB or serial) leaves a number in the mailbox, and
 # this script reads it with GET_POSITION and makes it the brightness of the LED on 12.
 # Slide channel 2 left and the LED dims; slide it right and it brightens.

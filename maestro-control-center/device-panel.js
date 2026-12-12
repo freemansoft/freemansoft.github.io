@@ -1,6 +1,6 @@
 // The Maestro's identity and its device-wide stored settings (serial, timing), with Save.
 
-import { SERIAL_MODES, USER_GUIDE, isDetectBaud, spbrgToBps, bpsToSpbrg, clamp } from "./maestro.js";
+import { SERIAL_MODES, USER_GUIDE, isDetectBaud, spbrgToBps, bpsToSpbrg, clamp } from "./maestro-settings.js";
 import { $, esc, hex, table, report, help, numberBox, wireNumberBox, DETECT_BAUD_WARNING } from "./ui.js";
 
 // A link to a section of Pololu's user's guide, opened in a new tab.

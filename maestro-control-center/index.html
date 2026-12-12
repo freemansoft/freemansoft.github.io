@@ -13,21 +13,19 @@
 <button id="connect">Connect to Maestro</button> <button id="disconnect" disabled>Disconnect</button>
 </div>
 </header>
-<div id="status"><span id="status-text" role="status" aria-live="polite">Not connected</span><span id="build" class="build"></span></div>
+<div id="status"><span id="status-text" role="status" aria-live="polite">Not connected</span><span id="device-status" class="device-status"></span><span id="build" class="build"></span></div>
 <main>
 
 <div role="tablist" aria-label="Sections" id="tabs">
-<button role="tab" id="tab-status" aria-controls="panel-status">Status</button>
+<button role="tab" id="tab-control" aria-controls="panel-control">Control</button>
 <button role="tab" id="tab-sequences" aria-controls="panel-sequences">Sequences <span class="tab-badge">playing</span></button>
 <button role="tab" id="tab-script" aria-controls="panel-script">Script</button>
 <button role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
 </div>
 
 <!-- Each tab's panels are drawn into its out-… box by app.js. -->
-<section role="tabpanel" id="panel-status" aria-labelledby="tab-status" hidden>
-<div id="out-status"></div>
-<h3>Log</h3>
-<pre id="log" role="log"></pre>
+<section role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
+<div id="out-control"></div>
 </section>
 
 <section role="tabpanel" id="panel-sequences" aria-labelledby="tab-sequences" hidden>
@@ -41,6 +39,9 @@
 <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
 <div id="out-settings"></div>
 </section>
+
+<!-- Under every tab: what the page has done and seen, newest last. -->
+<details class="log-fold"><summary>Log</summary><pre id="log" role="log"></pre></details>
 </main>
 
 <!-- Help shown above the Channels table (channels-panel.js). -->
@@ -61,7 +62,7 @@ Servo and Output both drive the pin, so set a channel to them only if nothing el
 (a potentiometer's wiper, for example, would be pushed against the Maestro's output).</p>
 <p class="note"><b>PWM</b> (Mini Maestros only): one channel can also send hardware PWM, channel 8
 on the Mini 12 and channel 12 on the Mini 18 and 24. There's no PWM mode to store: set that channel
-to <b>Output</b> here, then turn PWM on in the Status tab's <b>PWM output</b> section, or from a
+to <b>Output</b> here, then turn PWM on in the Control tab's <b>PWM output</b> section, or from a
 script with the <code>pwm</code> command. PWM isn't stored, so it's off after power-up, a reset or
 a save; a script set to run at startup can turn it on by itself.</p>
 <p class="note"><b>Home</b> is what the channel does when the Maestro starts up, and on a serial

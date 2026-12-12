@@ -29,13 +29,13 @@ Pololu's compiler gives the same bytes for every one of them (they're in
 | `03-digital-input.txt` | 43 bytes | Channel 15's digital-only input reads 0 or 1023: the LED copies it while channel 14 switches. |
 | `04-peek-poke.txt` | 34 bytes | PEEK and POKE keep a counter at the bottom of the stack. |
 | `05-serial-output.txt` | 28 bytes | SERIAL_SEND_BYTE sends Mini SSC commands out of TX. Not yet tried on a board. |
-| `06-mailbox.txt` | 24 bytes | A mailbox: the script reads a number left in channel 2's target (move its slider on the Status tab) and makes it the LED's brightness. No wiring. |
+| `06-mailbox.txt` | 24 bytes | A mailbox: the script reads a number left in channel 2's target (move its slider on the Control tab) and makes it the LED's brightness. No wiring. |
 | `07-serial-loopback.txt` | 95 bytes | The Maestro talks to itself: SERIAL_SEND_BYTE sends "set channel 2's target" out of TX, a wire brings it back to RX, and the LED fades with what arrives. Needs serial mode UART, fixed baud rate. |
 
 Tried on the Mini 18 test board:
 
 - `04`: its stack held only the counter as it ran (4 s, counting to 17).
-- `06`: channel 2's slider on the Status tab dims and brightens the LED. A script read back
+- `06`: channel 2's slider on the Control tab dims and brightens the LED. A script read back
   exactly the target set on channel 2 (6000, 4000, 7996), held to the channel's min and
   max (9000 read 8000, 2000 read 3968), and 0 for off.
 - `07`: with a wire from TX to RX and serial mode UART, fixed baud rate (9600), channel 2's

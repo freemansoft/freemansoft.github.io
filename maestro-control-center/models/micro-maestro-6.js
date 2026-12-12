@@ -2,7 +2,7 @@
 // Values marked "measured" were read from a real board (firmware 1.04); the rest are from
 // Pololu's USB SDK (Maestro/Usc). See docs/maestro-usb-protocol.md.
 
-import { SCRIPT_LIMITS } from "../script-compiler.js";
+import { SCRIPT_LIMITS } from "./script-limits.js";
 import { servoStatuses } from "./servo-status.js";
 
 const CHANNELS = 6;

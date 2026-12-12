@@ -30,7 +30,7 @@
 // Speed and acceleration aren't in frames: the channels' stored settings apply. A duration over
 // 32767 ms, the largest number a script can write, is split into several delays.
 
-import { targetLimits, clamp } from "./maestro.js";
+import { targetLimits, clamp } from "./maestro-settings.js";
 import { subroutineNameProblem } from "./script-compiler.js";
 
 const MAX_NUMBER = 32767;

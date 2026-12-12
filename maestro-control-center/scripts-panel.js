@@ -12,9 +12,9 @@ import { analyzeStack } from "./stack-analyzer.js";
 import { listing, lineAt } from "./script-listing.js";
 import { COMMANDS, KEYWORD_HELP } from "./script-commands.js";
 import { loadExtras, saveExtras } from "./extras.js";
-import { stopPlayback } from "./sequences-panel.js";
 import { openFile, openDropped, adopt, saveFile, forgetFile, fileName, canSaveInPlace, hasUnsavedChanges } from "./script-file.js";
 import { $, esc, hex, table, report, help, failed } from "./ui.js";
+import { ICONS, iconButton, labeledButton } from "./icons.js";
 
 const EXAMPLE = `# Move servo 0 back and forth, once a second.
 begin
@@ -24,19 +24,6 @@ begin
   1000 delay
 repeat
 `;
-
-// Icons for the run buttons: 20×20 SVG paths drawn in the button's text color.
-const ICONS = {
-  upload: '<path d="M10 2l5 5.5h-3.2V13H8.2V7.5H5z"/><rect x="3" y="15" width="14" height="2.5" rx="1"/>',
-  run: '<path d="M6 4l10 6-10 6z"/>',
-  stop: '<rect x="5" y="5" width="10" height="10" rx="1"/>',
-  step: '<path d="M4 4l8 6-8 6z"/><rect x="13" y="4" width="3" height="12" rx="1"/>',
-  resume: '<rect x="4" y="4" width="3" height="12" rx="1"/><path d="M8.5 4l8 6-8 6z"/>',
-};
-// A button showing only an icon: the label is its tooltip and what screen readers announce.
-const iconButton = (id, label, icon) =>
-  `<button id="${id}" class="icon" title="${label}" aria-label="${label}">` +
-  `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor">${icon}</svg></button>`;
 
 // Error bits the script sets (SDK): bit 6 stack, 7 call stack, 8 program counter.
 const SCRIPT_ERRORS = [[6, "stack overflow or underflow"], [7, "call stack overflow or underflow"], [8, "program counter out of range"]];
@@ -126,9 +113,10 @@ export function render({ maestro, settings }) {
       `<p class="note">This ${esc(maestro.model.name)} holds ${limits.maxBytes} bytes of script, ` +
       `${limits.stack} numbers on the stack and ${limits.callStack} nested subroutine calls.</p>`) + "</div>" +
     `<div class="stack-about">${help("About stack tracing", STACK_ABOUT)}</div>` +
-    '<p class="button-row script-files"><button id="script-open" class="slim" title="Open a script file">Open file…</button> ' +
-    '<button id="script-save" class="slim" title="Save the script to a file (Ctrl+S)">Save</button> ' +
-    '<button id="script-save-as" class="slim" title="Save the script to a new file">Save as…</button> ' +
+    '<p class="button-row script-files">' +
+    labeledButton("script-open", [ICONS.open], "Open file…", { title: "Open a script file" }) +
+    labeledButton("script-save", [ICONS.save], "Save", { title: "Save the script to a file (Ctrl+S)" }) +
+    labeledButton("script-save-as", [ICONS.save], "Save as…", { title: "Save the script to a new file" }) +
     '<span id="script-file" class="note"></span></p>' +
     `<p class="stack-toggle"><label class="note" title="Experimental static stack analysis: what's on the stack after each line, in gray beside the script (it isn't part of the script)">` +
     `<input type="checkbox" id="script-stack-on"${stackOn() ? " checked" : ""}> Show static stack analysis</label></p>` +
@@ -164,7 +152,7 @@ export function render({ maestro, settings }) {
 
 export function wire(c) {
   ctx = c;
-  const { maestro, save } = c;
+  const { maestro, save, stopPlayback } = c;
   const box = $("script-source");
   if (maestro.serialNumber !== shownSerial || box.value !== shownText) forgetFile();
   shownSerial = maestro.serialNumber;

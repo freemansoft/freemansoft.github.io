@@ -1,14 +1,14 @@
-// Live control: a slider per Servo (or Servo Multiplied) channel, Low/High buttons per
-// Output channel, and on a Mini Maestro, the PWM output.
+// The Control tab: a slider per Servo (or Servo Multiplied) channel, Low/High buttons per
+// Output channel, each Input's reading, and on a Mini Maestro, the PWM output. Each row also
+// shows what the latest status read says about that channel.
 // These send live commands only (SET_TARGET, and SET_PWM for the PWM output); they never change
-// stored settings.
+// stored settings, which are on the Settings tab.
 
-import { targetLimits, clamp, isOutputHigh, isServoMode, PWM_PERIODS, PWM_UNITS_PER_US, pwmOnTimeStep } from "./maestro.js";
-import { $, us, table, log, help, failed, detectBaudWarning } from "./ui.js";
-
-// An Output's level, as low (0) or high (1) rather than off and on: which level is "off"
-// depends on what is wired to the pin.
-export const outputLevel = (target) => isOutputHigh(target) ? "high (1)" : "low (0)";
+import {
+  targetLimits, clamp, isServoMode, inputVolts, isInputHigh, PWM_PERIODS, PWM_UNITS_PER_US, pwmOnTimeStep,
+} from "./maestro-settings.js";
+import { $, esc, us, table, log, help, failed, detectBaudWarning, outputLevel } from "./ui.js";
+import { loadExtras } from "./extras.js";
 
 let loggedFirstTarget = false;
 function sendTarget(maestro, ch, quarterUs) {
@@ -26,33 +26,55 @@ const servoChannels = (settings) => settings.channels.filter(c => isServoMode(c.
 const touched = new Map();
 const LEAVE_ALONE_MS = 1000;
 
+// A live value in a cell that keeps the width of widest, so columns don't shift as readings change.
+const live = (id, widest) => `<span class="steady-width" data-widest="${widest}"><span id="${id}"></span></span>`;
+
+// The widest text an Input's reading can be: a digital-only input's on a Mini 18 or 24,
+// otherwise an analog input's.
+const widestReading = (maestro) => maestro.model.channels > maestro.model.analogInputs
+  ? "high (1), reads 1023" : "1023 (5.00 V)";
+
+// An Input's reading: 0–1023 for 0–5 V, or only high or low on channels with digital-only inputs.
+const inputText = (maestro, ch, position) => ch < maestro.model.analogInputs
+  ? `${position} (${inputVolts(position).toFixed(2)} V)`
+  : `${isInputHigh(position) ? "high (1)" : "low (0)"}, reads ${position}`;
+
 export function render({ maestro, settings }) {
-  const servos = servoChannels(settings), outputs = channelsIn(settings, "Output");
+  const servos = servoChannels(settings), outputs = channelsIn(settings, "Output"), inputs = channelsIn(settings, "Input");
   const last = settings.channels.length - 1;
-  let html = "<h3>Servo control</h3>" + (servos.length ? detectBaudWarning(settings) : "");
+  // The channel's number, and its name if it has one (named on the Settings tab).
+  const names = loadExtras(maestro.serialNumber).names ?? [];
+  const chCell = (ch) => ch + (names[ch] ? ` <span class="channel-name">${esc(names[ch])}</span>` : "");
+  let html = "<h3>Servos</h3>" + (servos.length ? detectBaudWarning(settings) : "");
   html += !servos.length ? "<p>No channel is in Servo mode.</p>"
     : help("About servo control", `<p class="note">Channels are numbered as on the board, 0 to ${last}. ` +
         "Turning a channel <b>On</b> sends its slider's target; turning it off sends target 0, which stops " +
         "the pulses so the servo goes limp. <b>All off</b> turns every servo off. Each slider stays inside " +
-        "the channel's stored min and max, and follows the Maestro's target when a sequence is playing.</p>") +
+        "the channel's stored min and max, and follows the Maestro's target when a sequence is playing.</p>" +
+        '<p class="note"><b>Position</b> is the pulse width the Maestro is sending now. It moves toward the ' +
+        "target no faster than the channel's <b>Speed</b> and <b>Accel</b> limits (0 is no limit), which are " +
+        "stored on the Settings tab; a script can change them until the next reset.</p>") +
       '<div class="button-row"><button id="alloff" title="Turn every servo off: target 0 stops the pulses, ' +
         'so the servos go limp">All off</button></div>' +
-      table(["Ch", "On", "Target", "", ""], servos.map((c) => {
+      table(["Ch", "On", "Target", "", "", "Position", "Speed", "Accel"], servos.map((c) => {
         const [lo, hi] = targetLimits(c);
-        return [c.ch,
+        return [chCell(c.ch),
           `<input type="checkbox" id="en${c.ch}" aria-label="Channel ${c.ch} on">`,
           `<input type="range" id="sl${c.ch}" min="${lo}" max="${hi}" step="4" value="${clamp(c.neutral, lo, hi)}" ` +
             `aria-label="Channel ${c.ch} target" disabled>`,
           `<span id="val${c.ch}"></span>`,
-          `<button id="center${c.ch}" disabled>Neutral</button>`];
+          `<button id="center${c.ch}" disabled>Neutral</button>`,
+          live(`live-pos${c.ch}`, "0000.00 µs"), live(`live-spd${c.ch}`, "0000"), live(`live-acc${c.ch}`, "000")];
       }));
   if (outputs.length)
     html += "<h3>Outputs</h3>" + table(["Ch", "State", "", ""], outputs.map(({ ch }) => [
       // The PWM channel's state can read "PWM 0%" to "PWM 100.0%": keep it at the widest, so
       // the column doesn't change width as the duty changes.
-      ch, ch === maestro.model.pwmChannel ? `<span class="steady-width" data-widest="PWM 100.0%"><span id="ostate${ch}"></span></span>`
-        : `<span id="ostate${ch}"></span>`,
+      chCell(ch), live(`ostate${ch}`, ch === maestro.model.pwmChannel ? "PWM 100.0%" : "high (1)"),
       `<button id="olow${ch}">Low (0)</button>`, `<button id="ohigh${ch}">High (1)</button>`]));
+  if (inputs.length)
+    html += "<h3>Inputs</h3>" + table(["Ch", "Reading"], inputs.map(({ ch }) =>
+      [chCell(ch), live(`live-in${ch}`, widestReading(maestro))]));
   return html + renderPwm(maestro, settings);
 }
 
@@ -69,7 +91,7 @@ const pwmState = () => `PWM ${pwmPercent()}%`;
 const pwmText = () => `${pwmPercent()}%, high ${usOf(pwm.onTime)} of ${usOf(pwm.period)} µs` + (pwm.on ? "" : " (off)");
 
 // What channel ch's output is doing if it's the PWM output and PWM is on ("PWM 50%"), else null.
-export const pwmLabel = (maestro, ch) => pwm.on && ch === maestro.model.pwmChannel ? pwmState() : null;
+const pwmLabel = (maestro, ch) => pwm.on && ch === maestro.model.pwmChannel ? pwmState() : null;
 
 // The PWM channel, if this Maestro has one and it's set to Output (PWM needs Output mode); else null.
 function usablePwmChannel(maestro, settings) {
@@ -209,12 +231,21 @@ export function wire({ maestro, settings, vars }) {
   update({ maestro, settings, vars });
 }
 
-// Show each Output's level from the latest status read, and move each servo's slider and On
-// box to its current target unless it is being used.
+// Show the latest status read: each Output's level, each Input's reading, each servo's position,
+// speed and accel; and move each servo's slider and On box to its current target unless it is
+// being used.
 export function update({ maestro, settings, vars }) {
   noticePwmTakeover(maestro, vars);
   for (const c of channelsIn(settings, "Output"))
     $(`ostate${c.ch}`).textContent = pwmLabel(maestro, c.ch) ?? outputLevel(vars.channels[c.ch].target);
+  for (const { ch } of channelsIn(settings, "Input"))
+    $(`live-in${ch}`).textContent = inputText(maestro, ch, vars.channels[ch].position);
+  for (const { ch } of servoChannels(settings)) {
+    const { position, speed, accel } = vars.channels[ch];
+    $(`live-pos${ch}`).textContent = us(position);
+    $(`live-spd${ch}`).textContent = speed;
+    $(`live-acc${ch}`).textContent = accel;
+  }
   for (const { ch } of servoChannels(settings)) {
     const en = $(`en${ch}`), sl = $(`sl${ch}`);
     if (!en || performance.now() - (touched.get(ch) ?? -Infinity) < LEAVE_ALONE_MS) continue;

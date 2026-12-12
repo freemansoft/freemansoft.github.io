@@ -3,7 +3,7 @@
 // 24 haven't been tried. Each model's own values are in its file: mini-maestro-12.js, -18.js
 // and -24.js.
 
-import { SCRIPT_LIMITS } from "../script-compiler.js";
+import { SCRIPT_LIMITS } from "./script-limits.js";
 import { SERVO_STATUS_BYTES, servoStatuses } from "./servo-status.js";
 
 // Channel modes: two bits per channel, four channels per byte, in parameters 12–17

@@ -23,6 +23,8 @@
 //
 // mini is true for the Mini Maestro 12, 18 and 24, false for the Micro Maestro 6.
 
+import { SCRIPT_LIMITS } from "./models/script-limits.js";
+
 // Opcodes, from the Opcode enum in Pololu's Bytecode.dll, and checked against Pololu's
 // Opcode.cs (the enum's source): the commands are numbered in the order the enum lists them,
 // from 0, and the groups below are Opcode.cs's. Opcodes 0x80–0xFF call the first 128
@@ -71,14 +73,6 @@ export const COMPILER_ONLY = new Set(["LITERAL", "LITERAL8", "LITERAL_N", "LITER
 export const MINI_ONLY = new Set(["PWM", "PEEK", "POKE", "SERIAL_SEND_BYTE"]);
 const KEYWORDS = ["GOTO", "SUB", "BEGIN", "WHILE", "REPEAT", "IF", "ENDIF", "ELSE"];
 
-// The language's limits, section 6.d of Pololu's user's guide; the one place they're kept (the
-// model files in models/ take theirs from here). The stack size also limits how many numbers can be
-// in a row (they become one instruction). The Micro's last subroutine opcode, 0xFF, is refused
-// by Pololu's compiler, so it takes 127 subroutines although Pololu says 128.
-export const SCRIPT_LIMITS = {
-  micro: { name: "Micro Maestro", stack: 32, callStack: 10, subroutines: 127 },
-  mini: { name: "Mini Maestro", stack: 126, callStack: 126, subroutines: Infinity },
-};
 
 // Call-depth warnings. Every jump and call in the language goes to a fixed address, so the code
 // a subroutine can run is known exactly: follow fall-through, both ways out of each JUMP_Z, and

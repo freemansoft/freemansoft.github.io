@@ -4,7 +4,7 @@
 import {
   SERVO_FIELDS, HOME_POSITION, MODE_SETTINGS, HOME_OFF, HOME_IGNORE, OUTPUT_HIGH_TARGET,
   isOutputHigh, isServoMode, snapField, encodeServoSettings,
-} from "./maestro.js";
+} from "./maestro-settings.js";
 import { $, esc, table, report, numberBox, wireNumberBox } from "./ui.js";
 import { loadExtras } from "./extras.js";
 

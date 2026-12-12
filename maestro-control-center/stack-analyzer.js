@@ -40,7 +40,8 @@
 // A line ending in "#: name" names the value it leaves on top, for the lines after it. A line
 // that's only a comment shows "#", so the column's lines are easy to match with the script's.
 
-import { OPCODES, SCRIPT_LIMITS } from "./script-compiler.js";
+import { OPCODES } from "./script-compiler.js";
+import { SCRIPT_LIMITS } from "./models/script-limits.js";
 import { COMMANDS } from "./script-commands.js";
 
 const NAMES = Object.fromEntries(Object.entries(OPCODES).map(([name, op]) => [op, name]));

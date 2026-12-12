@@ -6,7 +6,7 @@
 // 0–3968). The file also carries things the Maestro doesn't store: channel names,
 // sequences (read and written by sequence-file.js), and the script's source.
 
-import { channelToSdkUnits, channelFromSdkUnits, spbrgToBps, bpsToSpbrg, isServoMode } from "./maestro.js";
+import { channelToSdkUnits, channelFromSdkUnits, spbrgToBps, bpsToSpbrg, isServoMode } from "./maestro-settings.js";
 import { readSequences, sequencesXml, escapeXml, parseXml } from "./sequence-file.js";
 
 // Serial modes in stored order, as the file names them.

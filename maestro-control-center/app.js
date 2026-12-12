@@ -1,14 +1,17 @@
 // The page: connecting, the tabs, one shared status poll, and saving. Each panel draws one
 // part of a tab:
-//   Status     controls-panel.js   servo sliders, output buttons and a Mini's PWM output
-//              status-panel.js     live status (the log is in index.html)
+//   Control    controls-panel.js   servo sliders, output buttons, input readings and a Mini's
+//                                  PWM output, each channel with its live readings
 //   Sequences  sequences-panel.js  sequences, played from this page
 //   Script     scripts-panel.js    the script editor, upload, run and live script state
 //   Settings   device-panel.js     the Maestro's identity and device settings, with Save
 //              file-panel.js       settings file export and import
 //              channels-panel.js   stored channel settings, with Save
 // A panel has render(ctx) → HTML, wire(ctx), and optionally update(ctx) after each poll,
-// where ctx is {maestro, settings, vars, save}.
+// where ctx is {maestro, settings, vars, save} plus LINKS. Panels never import each other:
+// what one needs from another comes through ctx, so each can change on its own.
+// Shown whichever tab is open: the Maestro's own state (script, errors) in the status bar, from
+// device-status.js, and the log, folded under the tabs (index.html).
 
 import { webUsbProblem, chooseMaestro, watchUnplug } from "./connection.js";
 import { $, esc, log, report, failed } from "./ui.js";
@@ -16,15 +19,15 @@ import * as devicePanel from "./device-panel.js";
 import * as filePanel from "./file-panel.js";
 import * as channelsPanel from "./channels-panel.js";
 import * as controlsPanel from "./controls-panel.js";
-import * as statusPanel from "./status-panel.js";
 import * as sequencesPanel from "./sequences-panel.js";
 import * as scriptsPanel from "./scripts-panel.js";
 import { setupTabs } from "./tabs.js";
 import { showBuild } from "./build-info.js";
+import { showDeviceStatus, clearDeviceStatus } from "./device-status.js";
 
 // Each tab's panels, in the order they're drawn.
 const TABS = {
-  status: [controlsPanel, statusPanel],
+  control: [controlsPanel],
   sequences: [sequencesPanel],
   script: [scriptsPanel],
   settings: [devicePanel, filePanel, channelsPanel],
@@ -37,7 +40,14 @@ let session = null;   // {maestro, settings, stopWatching} while connected
 
 // ---- Drawing ----
 
-const context = (vars) => ({ maestro: session.maestro, settings: session.settings, vars, save });
+// What one panel offers the others.
+const LINKS = {
+  stopPlayback: sequencesPanel.stopPlayback,   // before the Script tab starts or uploads a script
+  editorScript: scriptsPanel.editorScript,     // for Copy all sequences to script
+  putScript: scriptsPanel.putScript,           // for Copy sequence to script
+};
+
+const context = (vars) => ({ maestro: session.maestro, settings: session.settings, vars, save, ...LINKS });
 
 // Read everything from the board, then draw and wire all panels. Reading comes first, so a
 // failed read never leaves half-wired controls. drafts: unsaved row edits to put back.
@@ -45,7 +55,7 @@ async function refresh(drafts = new Map()) {
   const s = session;
   if (!s.maestro.known) {
     showPlaceholders(`${esc(s.maestro.model.name)} isn't supported.`);
-    $("out-status").innerHTML = `<h2>${esc(s.maestro.model.name)}</h2><p>Serial number <b>${esc(s.maestro.serialNumber)}</b></p>` +
+    $("out-control").innerHTML = `<h2>${esc(s.maestro.model.name)}</h2><p>Serial number <b>${esc(s.maestro.serialNumber)}</b></p>` +
       `<p class="bad">${esc(s.maestro.model.name)} isn't a Maestro this app knows.</p>`;
     return;
   }
@@ -55,6 +65,7 @@ async function refresh(drafts = new Map()) {
   const ctx = context(vars);
   for (const [tab, panels] of Object.entries(TABS)) $(`out-${tab}`).innerHTML = panels.map(p => p.render(ctx)).join("");
   for (const p of PANELS) p.wire(ctx);
+  showDeviceStatus(s.maestro, vars);
   channelsPanel.restore(drafts);
   startPolling();
 }
@@ -65,8 +76,8 @@ async function refreshOrOfferRetry(drafts) {
     await refresh(drafts);
   } catch (e) {
     failed("reading the Maestro")(e);
-    showPlaceholders("Couldn't read the Maestro's settings; see the Status tab.");
-    $("out-status").innerHTML = '<p class="bad">Couldn\'t read the Maestro\'s settings. ' +
+    showPlaceholders("Couldn't read the Maestro's settings; see the log at the bottom of the page.");
+    $("out-control").innerHTML = '<p class="bad">Couldn\'t read the Maestro\'s settings. ' +
       '<button id="retry">Try again</button></p>';
     $("retry").onclick = () => refreshOrOfferRetry();
   }
@@ -127,6 +138,7 @@ function schedulePoll() {
       if (!polling || session !== s) return;
       const ctx = context(vars);
       for (const p of PANELS) p.update?.(ctx);
+      showDeviceStatus(s.maestro, vars);
     } catch (e) {
       failed("reading status")(e);
       stopPolling();
@@ -154,6 +166,7 @@ async function teardown(reason, { unplugged = false } = {}) {
     }
   }
   showPlaceholders();
+  clearDeviceStatus();
   $("connect").disabled = false;
   $("disconnect").disabled = true;
   report(reason || "Not connected");
@@ -183,7 +196,7 @@ $("connect").onclick = async () => {
   }
   session = { maestro, settings: null, stopWatching: watchUnplug(maestro, () => teardown(
     "The Maestro was unplugged or reset. A running script whose servos draw too much power (a servo " +
-    "powered from USB, say) can reset it. The log is on the Status tab.", { unplugged: true })) };
+    "powered from USB, say) can reset it. The log is at the bottom of the page.", { unplugged: true })) };
   $("disconnect").disabled = false;
   report(`connected to ${maestro.model.name}, serial ${maestro.serialNumber}, firmware ${maestro.firmware}`, { ok: true });
   await refreshOrOfferRetry();

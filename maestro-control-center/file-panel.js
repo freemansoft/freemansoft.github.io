@@ -2,9 +2,9 @@
 // Importing shows what would change and writes nothing until you click Apply.
 
 import { parseSettingsFile, serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "./settings-file.js";
-import { SERIAL_MODES } from "./maestro.js";
+import { SERIAL_MODES } from "./maestro-settings.js";
 import { loadExtras, saveExtras } from "./extras.js";
-import { $, esc, table, report, download, help, failed } from "./ui.js";
+import { $, esc, table, report, download, help, failed, filePick } from "./ui.js";
 
 export function render() {
   return "<h3>Settings file</h3>" +
@@ -16,7 +16,7 @@ export function render() {
       "from the last import (or the Script tab). Importing never uploads or starts a script.</p>") +
     '<p class="button-row"><button id="file-export" title="Save the Maestro\'s settings as a Control Center settings file">' +
     'Export settings file</button> ' +
-    '<label class="file-pick">Import settings file <input type="file" id="file-import" accept=".txt,.xml,text/xml,text/plain"></label></p>' +
+    filePick("file-import", "Import settings file", ".txt,.xml,text/xml,text/plain") + "</p>" +
     '<div id="file-preview"></div>';
 }
 
