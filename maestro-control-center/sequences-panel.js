@@ -15,6 +15,7 @@ import { loopedScript, sequenceSubroutines, sentTarget } from "./sequence-script
 import { editorScript, putScript } from "./scripts-panel.js";
 import {
   parseSequencesFile, serializeSequencesFile, fitToChannels, uniqueName, MAX_DURATION, DEFAULT_DURATION,
+  framesToText, framesFromText,
 } from "./sequence-file.js";
 
 let ctx = null;          // {maestro, settings}
@@ -121,6 +122,12 @@ export function render({ settings }) {
       '<p class="note"><b>Go</b> sends one frame now; <b>Use current</b> replaces a frame\'s targets with the ' +
       "Maestro's current ones; the arrows reorder frames. <b>Play</b> sends each frame in turn, once or in a " +
       "loop, and <b>Stop</b> leaves each channel at its last target.</p>" +
+      '<p class="note"><b>Copy frames</b> puts this sequence\'s frames on the clipboard as Control Center does: ' +
+      "one line per frame, with its name, its duration in ms and each channel's target in quarter-µs " +
+      "(6000 = 1500 µs; 0 is off), separated by tabs. Paste that into a spreadsheet to edit the frames, " +
+      "copy the rows back, and use <b>Paste frames</b>, here or in another sequence; frames copied in " +
+      "Control Center paste here too. If the sequence has frames, you choose whether the pasted ones " +
+      "replace them or go after them.</p>" +
       '<p class="note"><b>Copy sequence to script</b> replaces the Script tab\'s script with one that plays ' +
       "this sequence over and over: upload it there, and tick <b>Run the script when the Maestro starts up</b> " +
       "to play it without a computer. <b>Copy all sequences to script</b> adds one subroutine per sequence, " +
@@ -215,7 +222,11 @@ function draw() {
         ]), { id: "seq-frames" })
       : "<p>This sequence has no frames.</p>";
     html += '<div class="button-row"><button id="seq-add" class="slim" title="Add the Maestro\'s current targets as a new frame ' +
-      'at the end">Add current as frame</button></div>';
+      'at the end">Add current as frame</button> ' +
+      '<button id="seq-copy-frames" class="slim" title="Copy this sequence\'s frames as tab-separated text, as Control Center ' +
+      `does, to paste into a spreadsheet or another sequence"${seq.frames.length ? "" : " disabled"}>Copy frames</button> ` +
+      '<button id="seq-paste-frames" class="slim" title="Paste frames copied here, from Control Center or from a ' +
+      'spreadsheet">Paste frames</button></div><div id="seq-paste"></div>';
   }
   root.innerHTML = html;
   // Mark the rows so the playing frame can be highlighted without redrawing.
@@ -267,6 +278,8 @@ function wireControls() {
     changed();
   };
 
+  wireCopyAndPaste(seq);
+
   $("seq-loop").onchange = (e) => { loop = e.target.checked; };
   $("seq-play").onclick = () => {
     try {
@@ -317,6 +330,94 @@ function wireControls() {
   if (player.playing)
     $("seq-root").querySelectorAll("button, input, select").forEach(el => { if (el.id !== "seq-stop") el.disabled = true; });
   else $("seq-stop").disabled = true;
+}
+
+// ---- Frames on the clipboard ----
+
+// Copy puts every frame of the sequence on the clipboard as Control Center does: one line per
+// frame, its name, duration and targets in quarter-µs, separated by tabs. Paste reads that
+// text back. Where the page isn't allowed to use the clipboard, each shows a box instead: the
+// text selected, to copy, or an empty box to paste into.
+function wireCopyAndPaste(seq) {
+  $("seq-copy-frames").onclick = async () => {
+    const text = framesToText(seq.frames);
+    const copied = `${seq.frames.length} frame(s) of "${seq.name}" as tab-separated text: one line per frame, ` +
+      "its name, duration (ms) and each channel's target in quarter-µs (6000 = 1500 µs).";
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return showCopyBox(text, copied);
+    }
+    $("seq-paste").innerHTML = "";
+    report(`Copied ${copied}`, { ok: true });
+  };
+  $("seq-paste-frames").onclick = async () => {
+    let text;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      return showPasteBox(seq);
+    }
+    pasteFrames(seq, text);
+  };
+}
+
+// The copied text, selected in a box, for when the page can't write the clipboard itself.
+function showCopyBox(text, what) {
+  $("seq-paste").innerHTML = '<div class="import-preview"><p>This page isn\'t allowed to use the clipboard. ' +
+    "The frames are selected in this box: copy them with Ctrl+C or ⌘C.</p>" +
+    `<textarea id="seq-copy-box" rows="4" readonly aria-label="Frames to copy">${esc(text)}</textarea>` +
+    '<p><button id="seq-paste-cancel">Done</button></p></div>';
+  const box = $("seq-copy-box");
+  box.focus();
+  box.select();
+  box.oncopy = () => report(`Copied ${what}`, { ok: true });
+  $("seq-paste-cancel").onclick = () => { $("seq-paste").innerHTML = ""; };
+}
+
+// A box to paste frames into, for when the page can't read the clipboard itself.
+function showPasteBox(seq) {
+  $("seq-paste").innerHTML = '<div class="import-preview"><p>This page isn\'t allowed to read the clipboard. ' +
+    "Paste the frames into this box (Ctrl+V or ⌘V):</p>" +
+    '<textarea id="seq-paste-box" rows="3" aria-label="Paste frames here"></textarea>' +
+    '<p><button id="seq-paste-cancel">Cancel</button></p></div>';
+  const box = $("seq-paste-box");
+  box.focus();
+  box.onpaste = (e) => { e.preventDefault(); pasteFrames(seq, e.clipboardData.getData("text/plain")); };
+  $("seq-paste-cancel").onclick = () => { $("seq-paste").innerHTML = ""; };
+}
+
+// Frames from tab-separated text, fitted to this Maestro's channels and each servo's limits.
+// With frames already in the sequence, the person chooses to replace them or add these after.
+function pasteFrames(seq, text) {
+  const notes = [];
+  const frames = framesFromText(text, notes);
+  if (!frames.length) {
+    $("seq-paste").innerHTML = "";
+    return report("The clipboard holds no frames. Frames are lines of a name, a duration and targets, " +
+      "separated by tabs, as Copy frames and Control Center copy them.", { error: true });
+  }
+  const pasted = [{ name: seq.name, frames }];
+  fitToChannels(pasted, ctx.settings.channels.length, notes);
+  fitToLimits(pasted, notes);
+  const finish = (how) => {
+    if (how === "replace") seq.frames = frames;
+    else for (const f of frames) seq.frames.push({ ...f, name: uniqueName(f.name, seq.frames.map(x => x.name)) });
+    store();
+    draw();
+    for (const n of notes) log(`Pasted frames: ${n}`);
+    report((how === "replace" ? `Replaced the frames of "${seq.name}" with ${frames.length} pasted frame(s).`
+      : `Added ${frames.length} pasted frame(s) to "${seq.name}".`) + (notes.length ? " See the log for notes." : ""), { ok: true });
+  };
+  if (!seq.frames.length) return finish("add");
+  $("seq-paste").innerHTML = '<div class="import-preview">' +
+    `<p>The clipboard has ${frames.length} frame(s): ${frames.map(f => `"${esc(f.name)}"`).join(", ")}.</p>` +
+    (notes.length ? "<ul>" + notes.map(n => `<li>${esc(n)}</li>`).join("") + "</ul>" : "") +
+    `<p><button id="seq-paste-replace">Replace the ${seq.frames.length} frame(s) here</button> ` +
+    '<button id="seq-paste-add">Add them at the end</button> <button id="seq-paste-cancel">Cancel</button></p></div>';
+  $("seq-paste-replace").onclick = () => finish("replace");
+  $("seq-paste-add").onclick = () => finish("add");
+  $("seq-paste-cancel").onclick = () => { $("seq-paste").innerHTML = ""; report("Pasting cancelled."); };
 }
 
 // ---- To the Script tab ----

@@ -419,6 +419,9 @@ export class Maestro {
   // back the targets REINITIALIZE cleared: after(ch) gives the channel as it will be once
   // saved ({mode, min, max}, stored values), or null to leave it off. Every value is checked
   // before anything is written, so a bad value never leaves the flash half-written.
+  // When the script runs at startup, REINITIALIZE starts it (measured on the Mini 18), and the
+  // script sets the targets it wants at once; sending the old ones back would undo that, so
+  // they're left as the board leaves them, as at power-up.
   async #writeSettings(writes, after) {
     for (const [id, size, value] of writes)
       if (!(Number.isInteger(value) && value >= 0 && value < 2 ** (8 * size)))
@@ -433,12 +436,14 @@ export class Maestro {
         if (got !== value) throw new Error(`parameter ${id} read back ${got}, expected ${value}`);
       }
     } finally {
-      for (const [ch, { target }] of before.channels.entries()) {
-        const c = after(ch);
-        if (!target || !c || c.mode === "Input") continue;
-        const [lo, hi] = targetLimits(c);
-        await this.#setTarget(ch, clamp(target, lo, hi));
-      }
+      const scriptDone = writes.find(([id]) => id === PARAM.SCRIPT_DONE)?.[2] ?? (this.settings?.scriptDone === false ? 0 : 1);
+      if (scriptDone !== 0)
+        for (const [ch, { target }] of before.channels.entries()) {
+          const c = after(ch);
+          if (!target || !c || c.mode === "Input") continue;
+          const [lo, hi] = targetLimits(c);
+          await this.#setTarget(ch, clamp(target, lo, hi));
+        }
     }
   }
 
@@ -476,7 +481,8 @@ export class Maestro {
   // Save device settings and every channel's mode and settings block in one go, as when
   // loading a settings file. channels: [{mode, home, min, max, …}] in stored values, one per
   // channel. Afterward each channel that was on is sent back to its target, unless its mode
-  // changed. The script and whether it runs are never changed here.
+  // changed or the script runs at startup (see #writeSettings). The script and whether it runs
+  // are never changed here.
   saveAll(device, channels) {
     return this.#run(async () => {
       if (channels.length !== this.model.channels)
@@ -543,9 +549,12 @@ export class Maestro {
 
   // Whether the script runs when the Maestro starts up: the stored SCRIPT_DONE parameter, 0 to
   // run, 1 not to. Saving it reinitializes the Maestro like any setting, so with runs true the
-  // script also starts now.
+  // script also starts now, and the targets it sets are kept (see #writeSettings).
   saveScriptRunsAtStartup(runs) {
-    return this.#run(() => this.#writeSettings([[PARAM.SCRIPT_DONE, 1, runs ? 0 : 1]], (c) => this.#current(c)));
+    return this.#run(async () => {
+      await this.#writeSettings([[PARAM.SCRIPT_DONE, 1, runs ? 0 : 1]], (c) => this.#current(c));
+      if (this.settings) this.settings.scriptDone = !runs;
+    });
   }
 
   // Running the script. These change only whether it runs now, not SCRIPT_DONE, which says

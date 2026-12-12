@@ -192,6 +192,7 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
   margin-bottom: 1rem;
 }
 .import-preview ul { margin: .25rem 0 .75rem; }
+.import-preview textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
 
 /* WebUSB support and the Connect / Disconnect buttons, in the title bar. */
 .connect-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

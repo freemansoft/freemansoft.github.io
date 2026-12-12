@@ -155,7 +155,7 @@ export function render({ maestro, settings }) {
     '<label>with <input type="number" id="script-param" min="-32768" max="32767" step="1" ' +
     'placeholder="nothing" aria-label="Number to put on the stack"> on the stack</label></p>' +
     // Drawn from the board's stored SCRIPT_DONE (read on every redraw); saved as soon as it changes.
-    `<p><label title="Saved on the Maestro as soon as you change it (this reinitializes it, which turns servos and outputs off)">` +
+    `<p><label title="Saved on the Maestro as soon as you change it. This reinitializes it, which turns servos and outputs off; turning it on also starts the script.">` +
     `<input type="checkbox" id="script-startup"${settings.scriptDone ? "" : " checked"}> ` +
     "Run the script when the Maestro starts up</label></p>" +
     '<h3>Running</h3><p id="script-state"></p>' +

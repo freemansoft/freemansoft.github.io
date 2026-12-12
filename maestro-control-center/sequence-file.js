@@ -109,6 +109,56 @@ export function serializeSequencesFile(sequences, { channels } = {}) {
   ].join("\r\n") + "\r\n";
 }
 
+// ---- Frames as text ----
+// Control Center copies frames to the clipboard as tab-separated text, one frame per line: its
+// name, its duration in ms, then one target per channel in quarter-µs, with no heading (SDK
+// Frame.copyToClipboard and getFromClipboard). A spreadsheet pastes that as rows and copies the
+// rows back the same way, so frames can be edited there.
+
+export const MAX_FRAME_NAME = 80;   // pasted names are cut to this, as Control Center does
+
+// Frames as Control Center's tab-separated text, with Windows line endings like its files.
+// A tab or line break in a name would start a new column or frame, so it becomes a space.
+export function framesToText(frames) {
+  return frames.map(f => [f.name.replace(/[\t\r\n]+/g, " "), f.duration, ...f.targets].join("\t") + "\r\n").join("");
+}
+
+// The frames in tab-separated text, read as Control Center reads them: a line with fewer than
+// three columns (name, duration, a target) is skipped; a duration that isn't a whole number from
+// 0 to 65535 becomes 500 ms, and such a target 0, each with a warning. Empty cells at the end of
+// a line, which a spreadsheet adds when more columns were selected, are dropped, and a name a
+// spreadsheet put in quotes is unquoted. Fitting the targets to a Maestro's channels is left to
+// fitToChannels.
+export function framesFromText(text, warnings = []) {
+  const frames = [];
+  const whole = (t) => (/^\d+$/.test(t.trim()) && +t <= 0xffff ? +t : NaN);
+  text.split("\n").forEach((raw, i) => {
+    const line = raw.replace(/\r$/, ""), parts = line.split("\t");
+    while (parts.length > 2 && !parts.at(-1).trim()) parts.pop();
+    if (parts.length < 3) {
+      if (line.trim()) warnings.push(`Line ${i + 1} doesn't have a name, a duration and targets, separated by tabs, so it was skipped.`);
+      return;
+    }
+    let name = parts[0].trim();
+    if (/^"[^]*"$/.test(name)) name = name.slice(1, -1).replace(/""/g, '"');
+    if (!name) name = `Frame ${frames.length + 1}`;
+    if (name.length > MAX_FRAME_NAME) {
+      warnings.push(`Line ${i + 1}: the name is cut to ${MAX_FRAME_NAME} characters.`);
+      name = name.slice(0, MAX_FRAME_NAME);
+    }
+    let duration = whole(parts[1]);
+    if (Number.isNaN(duration)) {
+      warnings.push(`"${name}": duration "${parts[1]}" isn't a whole number from 0 to 65535; using ${DEFAULT_DURATION} ms.`);
+      duration = DEFAULT_DURATION;
+    }
+    const targets = parts.slice(2).map(whole);
+    if (targets.some(Number.isNaN))
+      warnings.push(`"${name}": a target wasn't a whole number from 0 to 65535 (quarter-µs) and was read as 0.`);
+    frames.push({ name, duration, targets: targets.map(t => (Number.isNaN(t) ? 0 : t)) });
+  });
+  return frames;
+}
+
 // ---- Helpers ----
 
 // Give every frame exactly one target per channel, as Control Center does: missing targets
